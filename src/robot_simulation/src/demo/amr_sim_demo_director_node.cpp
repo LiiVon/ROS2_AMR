@@ -44,14 +44,15 @@ using namespace std::chrono_literals;
 class AmrSimDemoDirectorNode final : public rclcpp::Node
 {
 public:
-  AmrSimDemoDirectorNode() : Node("amr_sim_demo_director_node")
+  AmrSimDemoDirectorNode()
+      : Node("amr_sim_demo_director_node")
   {
     enabled_ = declare_parameter<bool>("enabled", true);
     start_delay_s_ = declare_parameter<double>("start_delay_s", 4.0);
     startup_drive_enabled_ = declare_parameter<bool>("startup_drive_enabled", true);
-    startup_odom_topic_ =
-        declare_parameter<std::string>("startup_odom_topic", topics::kGazeboOdom);
-    startup_cmd_topic_ = declare_parameter<std::string>("startup_cmd_topic", topics::kVirtualRcCmdVel);
+    startup_odom_topic_ = declare_parameter<std::string>("startup_odom_topic", topics::kGazeboOdom);
+    startup_cmd_topic_ =
+        declare_parameter<std::string>("startup_cmd_topic", topics::kVirtualRcCmdVel);
     startup_drive_duration_s_ = declare_parameter<double>("startup_drive_duration_s", 8.0);
     startup_drive_linear_mps_ = declare_parameter<double>("startup_drive_linear_mps", 0.45);
     startup_drive_angular_radps_ = declare_parameter<double>("startup_drive_angular_radps", 0.0);
@@ -67,62 +68,72 @@ public:
     obstacle_probe_linear_mps_ = declare_parameter<double>("obstacle_probe_linear_mps", 0.35);
     recovery_drive_duration_s_ = declare_parameter<double>("recovery_drive_duration_s", 4.0);
     tick_period_s_ = declare_parameter<double>("tick_period_s", 0.2);
-    timeline_topic_ =
-        declare_parameter<std::string>("timeline_topic", topics::kSimTimeline);
+    timeline_topic_ = declare_parameter<std::string>("timeline_topic", topics::kSimTimeline);
 
-    load_client_ = create_client<robot_interfaces_facility::srv::ConfirmLoad>("/facility/confirm_load");
-    unload_client_ = create_client<robot_interfaces_facility::srv::ConfirmUnload>("/facility/confirm_unload");
-    top_module_client_ =
-        create_client<robot_interfaces_facility::srv::ExecuteTopModuleAction>("/facility/execute_top_module_action");
-    confirmation_client_ = create_client<robot_interfaces_facility::srv::RequestStationConfirmation>(
-        "/facility/request_station_confirmation");
+    load_client_ =
+        create_client<robot_interfaces_facility::srv::ConfirmLoad>("/facility/confirm_load");
+    unload_client_ =
+        create_client<robot_interfaces_facility::srv::ConfirmUnload>("/facility/confirm_unload");
+    top_module_client_ = create_client<robot_interfaces_facility::srv::ExecuteTopModuleAction>(
+        "/facility/execute_top_module_action");
+    confirmation_client_ =
+        create_client<robot_interfaces_facility::srv::RequestStationConfirmation>(
+            "/facility/request_station_confirmation");
     door_client_ = create_client<robot_interfaces_facility::srv::ReserveFacilityResource>(
         "/facility/reserve_resource");
-    lift_client_ = create_client<robot_interfaces_facility::srv::RequestLiftSession>("/facility/request_lift_session");
+    lift_client_ = create_client<robot_interfaces_facility::srv::RequestLiftSession>(
+        "/facility/request_lift_session");
     opportunity_charging_client_ =
         create_client<robot_interfaces_mission::srv::RequestOpportunityCharging>(
             "/mission/request_opportunity_charging");
-    relocalization_client_ =
-        create_client<robot_interfaces_navigation::srv::RequestRelocalization>("/navigation/request_relocalization");
-    initial_pose_client_ = create_client<robot_interfaces_navigation::srv::SetInitialPoseFromStation>(
-        "/navigation/set_initial_pose");
+    relocalization_client_ = create_client<robot_interfaces_navigation::srv::RequestRelocalization>(
+        "/navigation/request_relocalization");
+    initial_pose_client_ =
+        create_client<robot_interfaces_navigation::srv::SetInitialPoseFromStation>(
+            "/navigation/set_initial_pose");
     block_route_client_ =
         create_client<robot_interfaces_mission::srv::BlockStationRoute>("/mission/block_route");
     unblock_route_client_ =
         create_client<robot_interfaces_mission::srv::UnblockStationRoute>("/mission/unblock_route");
-    speed_client_ =
-        create_client<robot_interfaces_navigation::srv::SetDynamicSpeedLimit>("/navigation/set_speed_limit");
-    docking_client_ = create_client<robot_interfaces_mission::srv::RequestDocking>("/mission/request_docking");
-    dock_state_client_ = create_client<robot_interfaces_mission::srv::GetDockState>("/mission/get_dock_state");
-    undocking_client_ =
-        create_client<robot_interfaces_mission::srv::RequestUndocking>("/mission/request_undocking");
+    speed_client_ = create_client<robot_interfaces_navigation::srv::SetDynamicSpeedLimit>(
+        "/navigation/set_speed_limit");
+    docking_client_ =
+        create_client<robot_interfaces_mission::srv::RequestDocking>("/mission/request_docking");
+    dock_state_client_ =
+        create_client<robot_interfaces_mission::srv::GetDockState>("/mission/get_dock_state");
+    undocking_client_ = create_client<robot_interfaces_mission::srv::RequestUndocking>(
+        "/mission/request_undocking");
     station_order_client_ =
         create_client<robot_interfaces_business::srv::SubmitOrder>("/business/submit_order");
-    clear_traffic_client_ =
-        create_client<robot_interfaces_mission::srv::ClearTrafficReservation>("/mission/clear_reservation");
+    clear_traffic_client_ = create_client<robot_interfaces_mission::srv::ClearTrafficReservation>(
+        "/mission/clear_reservation");
     cancel_queued_client_ =
         create_client<robot_interfaces_mission::srv::CancelQueuedMission>("/mission/cancel_queued");
     events_client_ =
         create_client<robot_interfaces_mission::srv::ListMissionEvents>("/mission/list_events");
-    fleet_state_client_ =
-        create_client<robot_interfaces_fleet::srv::UpdateFleetRobotState>("/fleet/update_robot_state");
-    obstacle_client_ =
-        create_client<robot_interfaces_navigation::srv::ReportObstacleBlockage>("/navigation/report_obstacle");
-    clear_obstacle_client_ =
-        create_client<robot_interfaces_navigation::srv::ClearObstacleBlockage>("/navigation/clear_obstacle");
+    fleet_state_client_ = create_client<robot_interfaces_fleet::srv::UpdateFleetRobotState>(
+        "/fleet/update_robot_state");
+    obstacle_client_ = create_client<robot_interfaces_navigation::srv::ReportObstacleBlockage>(
+        "/navigation/report_obstacle");
+    clear_obstacle_client_ = create_client<robot_interfaces_navigation::srv::ClearObstacleBlockage>(
+        "/navigation/clear_obstacle");
     startup_cmd_publisher_ = create_publisher<geometry_msgs::msg::Twist>(startup_cmd_topic_, 10);
     timeline_publisher_ =
         create_publisher<std_msgs::msg::String>(timeline_topic_, rclcpp::QoS(1).transient_local());
-    startup_odom_subscription_ = create_subscription<nav_msgs::msg::Odometry>(
-        startup_odom_topic_, 10, [this](nav_msgs::msg::Odometry::SharedPtr)
-        { startup_odom_received_ = true; });
+    startup_odom_subscription_ =
+        create_subscription<nav_msgs::msg::Odometry>(startup_odom_topic_, 10,
+                                                     [this](nav_msgs::msg::Odometry::SharedPtr)
+                                                     {
+                                                       startup_odom_received_ = true;
+                                                     });
 
     started_at_ = now();
-    timer_ = create_wall_timer(
-        std::chrono::duration_cast<std::chrono::nanoseconds>(
-            std::chrono::duration<double>(tick_period_s_)),
-        [this]()
-        { Tick(); });
+    timer_ = create_wall_timer(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                   std::chrono::duration<double>(tick_period_s_)),
+                               [this]()
+                               {
+                                 Tick();
+                               });
   }
 
 private:
@@ -179,9 +190,9 @@ private:
   bool RequiredServicesReady() const
   {
     return load_client_->service_is_ready() && unload_client_->service_is_ready() &&
-           top_module_client_->service_is_ready() &&
-           confirmation_client_->service_is_ready() && door_client_->service_is_ready() &&
-           lift_client_->service_is_ready() && opportunity_charging_client_->service_is_ready() &&
+           top_module_client_->service_is_ready() && confirmation_client_->service_is_ready() &&
+           door_client_->service_is_ready() && lift_client_->service_is_ready() &&
+           opportunity_charging_client_->service_is_ready() &&
            relocalization_client_->service_is_ready() && initial_pose_client_->service_is_ready() &&
            block_route_client_->service_is_ready() && unblock_route_client_->service_is_ready() &&
            speed_client_->service_is_ready() && docking_client_->service_is_ready() &&
@@ -194,10 +205,9 @@ private:
   }
 
   template <typename ServiceT>
-  void SendAndAdvance(
-      const typename ServiceT::Request::SharedPtr &request,
-      const typename rclcpp::Client<ServiceT>::SharedPtr &client,
-      const std::string &action_name)
+  void SendAndAdvance(const typename ServiceT::Request::SharedPtr &request,
+                      const typename rclcpp::Client<ServiceT>::SharedPtr &client,
+                      const std::string &action_name)
   {
     if (request_pending_)
     {
@@ -216,19 +226,17 @@ private:
           }
           else
           {
-            RCLCPP_WARN(
-                get_logger(), "AMR sim demo action failed: %s: %s", action_name.c_str(),
-                response->message.c_str());
+            RCLCPP_WARN(get_logger(), "AMR sim demo action failed: %s: %s", action_name.c_str(),
+                        response->message.c_str());
           }
           Advance();
         });
   }
 
   template <typename ServiceT>
-  void SendAndAdvanceOnSuccess(
-      const typename ServiceT::Request::SharedPtr &request,
-      const typename rclcpp::Client<ServiceT>::SharedPtr &client,
-      const std::string &action_name)
+  void SendAndAdvanceOnSuccess(const typename ServiceT::Request::SharedPtr &request,
+                               const typename rclcpp::Client<ServiceT>::SharedPtr &client,
+                               const std::string &action_name)
   {
     if (request_pending_)
     {
@@ -243,15 +251,12 @@ private:
           const auto response = future.get();
           if (!response->success)
           {
-            RCLCPP_WARN(
-                get_logger(), "AMR sim demo action failed: %s: %s",
-                action_name.c_str(), response->message.c_str());
+            RCLCPP_WARN(get_logger(), "AMR sim demo action failed: %s: %s", action_name.c_str(),
+                        response->message.c_str());
             stage_started_at_ = now();
             return;
           }
-          RCLCPP_INFO(
-              get_logger(), "AMR sim demo action succeeded: %s",
-              action_name.c_str());
+          RCLCPP_INFO(get_logger(), "AMR sim demo action succeeded: %s", action_name.c_str());
           Advance();
         });
   }
@@ -522,8 +527,7 @@ private:
     const int stage_index = static_cast<int>(stage_);
     const int final_stage_index = static_cast<int>(Stage::kDone);
     msg.data = "当前阶段: " + StageName(stage_) + "\n下一阶段: " + StageName(NextStage(stage_)) +
-               "\n进度: " + std::to_string(stage_index) + "/" +
-               std::to_string(final_stage_index);
+               "\n进度: " + std::to_string(stage_index) + "/" + std::to_string(final_stage_index);
     timeline_publisher_->publish(msg);
   }
 
@@ -548,7 +552,8 @@ private:
 
   void TopModuleInspect()
   {
-    auto request = std::make_shared<robot_interfaces_facility::srv::ExecuteTopModuleAction::Request>();
+    auto request =
+        std::make_shared<robot_interfaces_facility::srv::ExecuteTopModuleAction::Request>();
     request->action = "inspect";
     request->payload_id = "sim_auto_tote";
     request->weight_kg = 8.5;
@@ -558,7 +563,8 @@ private:
 
   void RequestConfirmation()
   {
-    auto request = std::make_shared<robot_interfaces_facility::srv::RequestStationConfirmation::Request>();
+    auto request =
+        std::make_shared<robot_interfaces_facility::srv::RequestStationConfirmation::Request>();
     request->confirmation_id = "sim_auto_load_confirm";
     request->station_id = "receiving";
     request->action = "load_tote";
@@ -572,7 +578,8 @@ private:
 
   void ReserveDoor()
   {
-    auto request = std::make_shared<robot_interfaces_facility::srv::ReserveFacilityResource::Request>();
+    auto request =
+        std::make_shared<robot_interfaces_facility::srv::ReserveFacilityResource::Request>();
     request->resource_id = "receiving_door";
     request->holder_id = "sim_auto_door";
     request->mission_id = "sim_auto_demo";
@@ -590,13 +597,14 @@ private:
     request->from_station = "packing";
     request->to_station = "floor_2_dropoff";
     request->release_existing_for_requester = true;
-    SendAndAdvance<robot_interfaces_facility::srv::RequestLiftSession>(
-        request, lift_client_, "request lift session");
+    SendAndAdvance<robot_interfaces_facility::srv::RequestLiftSession>(request, lift_client_,
+                                                                       "request lift session");
   }
 
   void RequestRelocalization()
   {
-    auto request = std::make_shared<robot_interfaces_navigation::srv::RequestRelocalization::Request>();
+    auto request =
+        std::make_shared<robot_interfaces_navigation::srv::RequestRelocalization::Request>();
     request->reason = "default AMR simulation relocalization drill";
     SendAndAdvance<robot_interfaces_navigation::srv::RequestRelocalization>(
         request, relocalization_client_, "request relocalization");
@@ -604,7 +612,8 @@ private:
 
   void SetInitialPose()
   {
-    auto request = std::make_shared<robot_interfaces_navigation::srv::SetInitialPoseFromStation::Request>();
+    auto request =
+        std::make_shared<robot_interfaces_navigation::srv::SetInitialPoseFromStation::Request>();
     request->station_id = "dock";
     SendAndAdvance<robot_interfaces_navigation::srv::SetInitialPoseFromStation>(
         request, initial_pose_client_, "set initial pose from dock");
@@ -616,13 +625,14 @@ private:
     request->from_station = "receiving";
     request->to_station = "storage_a";
     request->reason = "default AMR simulation blocked aisle";
-    SendAndAdvance<robot_interfaces_mission::srv::BlockStationRoute>(
-        request, block_route_client_, "block station route");
+    SendAndAdvance<robot_interfaces_mission::srv::BlockStationRoute>(request, block_route_client_,
+                                                                     "block station route");
   }
 
   void SetSpeedLimit()
   {
-    auto request = std::make_shared<robot_interfaces_navigation::srv::SetDynamicSpeedLimit::Request>();
+    auto request =
+        std::make_shared<robot_interfaces_navigation::srv::SetDynamicSpeedLimit::Request>();
     request->speed_limit_mps = 0.45;
     request->reason = "default AMR simulation slow zone";
     SendAndAdvance<robot_interfaces_navigation::srv::SetDynamicSpeedLimit>(
@@ -638,8 +648,8 @@ private:
     request->start_if_idle = true;
     request->preempt_current = false;
     request->simulate_contact_success = false;
-    SendAndAdvance<robot_interfaces_mission::srv::RequestDocking>(
-        request, docking_client_, "request docking");
+    SendAndAdvance<robot_interfaces_mission::srv::RequestDocking>(request, docking_client_,
+                                                                  "request docking");
   }
 
   void WaitCharging()
@@ -665,7 +675,8 @@ private:
           const auto response = future.get();
           if (response->success && response->state.find("CHARG") != std::string::npos)
           {
-            RCLCPP_INFO(get_logger(), "AMR sim demo dock reached state: %s", response->state.c_str());
+            RCLCPP_INFO(get_logger(), "AMR sim demo dock reached state: %s",
+                        response->state.c_str());
             Advance();
           }
         });
@@ -685,22 +696,20 @@ private:
     request->dock_id = "main_dock";
     request->request_id = "sim_auto";
     request->release_charger = true;
-    SendAndAdvance<robot_interfaces_mission::srv::RequestUndocking>(
-        request, undocking_client_, "request undocking");
+    SendAndAdvance<robot_interfaces_mission::srv::RequestUndocking>(request, undocking_client_,
+                                                                    "request undocking");
   }
 
   void SubmitStationOrder()
   {
-    SubmitStationTransportOrder(
-        "sim_auto_transport", "receiving", "storage_b", 30, true, false,
-        "submit station transport");
+    SubmitStationTransportOrder("sim_auto_transport", "receiving", "storage_b", 30, true, false,
+                                "submit station transport");
   }
 
   void WaitStationLoad()
   {
-    WaitMissionState(
-        "station_order_sim_auto_transport", "WAIT_LOAD", wait_station_timeout_s_,
-        "station transport pickup arrival");
+    WaitMissionState("station_order_sim_auto_transport", "WAIT_LOAD", wait_station_timeout_s_,
+                     "station transport pickup arrival");
   }
 
   void ConfirmLoad()
@@ -719,21 +728,18 @@ private:
 
   void WaitStationUnload()
   {
-    WaitMissionState(
-        "station_order_sim_auto_transport", "WAIT_UNLOAD", wait_station_timeout_s_,
-        "station transport dropoff arrival");
+    WaitMissionState("station_order_sim_auto_transport", "WAIT_UNLOAD", wait_station_timeout_s_,
+                     "station transport dropoff arrival");
   }
 
   void WaitStationFinished()
   {
-    WaitMissionState(
-        "station_order_sim_auto_transport", "FINISHED", wait_station_timeout_s_,
-        "station transport completion");
+    WaitMissionState("station_order_sim_auto_transport", "FINISHED", wait_station_timeout_s_,
+                     "station transport completion");
   }
 
-  void WaitMissionState(
-      const std::string &mission_id, const std::string &expected_state,
-      const double timeout_s, const std::string &label)
+  void WaitMissionState(const std::string &mission_id, const std::string &expected_state,
+                        const double timeout_s, const std::string &label)
   {
     if (request_pending_)
     {
@@ -741,9 +747,8 @@ private:
     }
     if (StageTimedOut(timeout_s))
     {
-      RCLCPP_WARN(
-          get_logger(), "AMR sim demo %s is still waiting for %s",
-          label.c_str(), expected_state.c_str());
+      RCLCPP_WARN(get_logger(), "AMR sim demo %s is still waiting for %s", label.c_str(),
+                  expected_state.c_str());
       stage_started_at_ = now();
       return;
     }
@@ -761,9 +766,8 @@ private:
           const auto response = future.get();
           if (response->success && !response->mission_ids.empty())
           {
-            RCLCPP_INFO(
-                get_logger(), "AMR sim demo %s reached %s", label.c_str(),
-                expected_state.c_str());
+            RCLCPP_INFO(get_logger(), "AMR sim demo %s reached %s", label.c_str(),
+                        expected_state.c_str());
             Advance();
           }
         });
@@ -771,7 +775,8 @@ private:
 
   void ReportObstacle()
   {
-    auto request = std::make_shared<robot_interfaces_navigation::srv::ReportObstacleBlockage::Request>();
+    auto request =
+        std::make_shared<robot_interfaces_navigation::srv::ReportObstacleBlockage::Request>();
     request->blockage_id = "sim_auto_obstacle";
     request->reason = "default AMR simulation obstacle";
     request->pause_active = false;
@@ -791,7 +796,8 @@ private:
 
   void ClearObstacle()
   {
-    auto request = std::make_shared<robot_interfaces_navigation::srv::ClearObstacleBlockage::Request>();
+    auto request =
+        std::make_shared<robot_interfaces_navigation::srv::ClearObstacleBlockage::Request>();
     request->blockage_id = "sim_auto_obstacle";
     request->resolution = "default AMR simulation obstacle cleared";
     request->resume_active = false;
@@ -828,7 +834,8 @@ private:
 
   void ClearSpeedLimit()
   {
-    auto request = std::make_shared<robot_interfaces_navigation::srv::SetDynamicSpeedLimit::Request>();
+    auto request =
+        std::make_shared<robot_interfaces_navigation::srv::SetDynamicSpeedLimit::Request>();
     request->speed_limit_mps = 0.0;
     request->reason = "default AMR simulation slow zone cleared";
     SendAndAdvance<robot_interfaces_navigation::srv::SetDynamicSpeedLimit>(
@@ -858,9 +865,8 @@ private:
 
   void SubmitTrafficAlpha()
   {
-    SubmitTrafficOrder(
-        "traffic_alpha", "receiving", "storage_a", 28, false,
-        "submit alpha traffic reservation");
+    SubmitTrafficOrder("traffic_alpha", "receiving", "storage_a", 28, false,
+                       "submit alpha traffic reservation");
   }
 
   void MoveRobot2ToWait()
@@ -870,9 +876,8 @@ private:
 
   void SubmitTrafficBetaBlocked()
   {
-    SubmitTrafficOrder(
-        "traffic_beta", "storage_a", "packing", 27, false,
-        "submit blocked beta traffic request");
+    SubmitTrafficOrder("traffic_beta", "storage_a", "packing", 27, false,
+                       "submit blocked beta traffic request");
   }
 
   void HoldTrafficWait()
@@ -895,9 +900,8 @@ private:
 
   void SubmitTrafficBetaAfterRelease()
   {
-    SubmitTrafficOrder(
-        "traffic_beta_after_release", "storage_a", "packing", 29, false,
-        "submit beta traffic request after release");
+    SubmitTrafficOrder("traffic_beta_after_release", "storage_a", "packing", 29, false,
+                       "submit beta traffic request after release");
   }
 
   void HoldTrafficPass()
@@ -915,24 +919,22 @@ private:
 
   void CancelTrafficBeta()
   {
-    CancelQueuedMission(
-        "station_order_traffic_beta_after_release", "cancel beta traffic queue entry");
+    CancelQueuedMission("station_order_traffic_beta_after_release",
+                        "cancel beta traffic queue entry");
   }
 
-  void SubmitTrafficOrder(
-      const std::string &order_id, const std::string &pickup_station,
-      const std::string &dropoff_station, const int priority, const bool start_if_idle,
-      const std::string &action_name)
+  void SubmitTrafficOrder(const std::string &order_id, const std::string &pickup_station,
+                          const std::string &dropoff_station, const int priority,
+                          const bool start_if_idle, const std::string &action_name)
   {
-    SubmitStationTransportOrder(
-        order_id, pickup_station, dropoff_station, priority, start_if_idle, false,
-        action_name);
+    SubmitStationTransportOrder(order_id, pickup_station, dropoff_station, priority, start_if_idle,
+                                false, action_name);
   }
 
-  void SubmitStationTransportOrder(
-      const std::string &order_id, const std::string &pickup_station,
-      const std::string &dropoff_station, const int priority, const bool start_if_idle,
-      const bool preempt_current, const std::string &action_name)
+  void SubmitStationTransportOrder(const std::string &order_id, const std::string &pickup_station,
+                                   const std::string &dropoff_station, const int priority,
+                                   const bool start_if_idle, const bool preempt_current,
+                                   const std::string &action_name)
   {
     if (request_pending_)
     {
@@ -945,12 +947,12 @@ private:
     request->payload_json = "pickup_station=" + pickup_station +
                             ";dropoff_station=" + dropoff_station +
                             ";start_if_idle=" + (start_if_idle ? std::string{"true"} : "false") +
-                            ";preempt_current=" +
-                            (preempt_current ? std::string{"true"} : "false");
+                            ";preempt_current=" + (preempt_current ? std::string{"true"} : "false");
     request_pending_ = true;
     station_order_client_->async_send_request(
         request,
-        [this, action_name](rclcpp::Client<robot_interfaces_business::srv::SubmitOrder>::SharedFuture future)
+        [this, action_name](
+            rclcpp::Client<robot_interfaces_business::srv::SubmitOrder>::SharedFuture future)
         {
           request_pending_ = false;
           const auto response = future.get();
@@ -960,9 +962,8 @@ private:
           }
           else
           {
-            RCLCPP_WARN(
-                get_logger(), "AMR sim demo action failed: %s: %s", action_name.c_str(),
-                response->message.c_str());
+            RCLCPP_WARN(get_logger(), "AMR sim demo action failed: %s: %s", action_name.c_str(),
+                        response->message.c_str());
           }
           Advance();
         });
@@ -970,7 +971,8 @@ private:
 
   void ClearTrafficReservation(const std::string &resource_id, const std::string &action_name)
   {
-    auto request = std::make_shared<robot_interfaces_mission::srv::ClearTrafficReservation::Request>();
+    auto request =
+        std::make_shared<robot_interfaces_mission::srv::ClearTrafficReservation::Request>();
     request->resource_id = resource_id;
     SendAndAdvance<robot_interfaces_mission::srv::ClearTrafficReservation>(
         request, clear_traffic_client_, action_name);
@@ -987,7 +989,8 @@ private:
 
   void RequestOpportunityCharging()
   {
-    auto request = std::make_shared<robot_interfaces_mission::srv::RequestOpportunityCharging::Request>();
+    auto request =
+        std::make_shared<robot_interfaces_mission::srv::RequestOpportunityCharging::Request>();
     request->request_id = "sim_auto_opportunity";
     request->charger_id = "charger_main";
     request->battery_voltage = 22.8;
@@ -1020,7 +1023,8 @@ private:
     request->state_filter = "FINISHED";
     events_client_->async_send_request(
         request,
-        [this](rclcpp::Client<robot_interfaces_mission::srv::ListMissionEvents>::SharedFuture future)
+        [this](
+            rclcpp::Client<robot_interfaces_mission::srv::ListMissionEvents>::SharedFuture future)
         {
           request_pending_ = false;
           const auto response = future.get();
@@ -1037,8 +1041,8 @@ private:
     UpdateRobot2FleetState("MOVING", "packing", "release robot_2 to packing");
   }
 
-  void UpdateRobot2FleetState(
-      const std::string &state, const std::string &station_id, const std::string &action_name)
+  void UpdateRobot2FleetState(const std::string &state, const std::string &station_id,
+                              const std::string &action_name)
   {
     auto request = std::make_shared<robot_interfaces_fleet::srv::UpdateFleetRobotState::Request>();
     request->robot_id = "robot_2";
@@ -1047,8 +1051,8 @@ private:
     request->current_station_id = station_id;
     request->update_state = true;
     request->update_current_station_id = true;
-    SendAndAdvance<robot_interfaces_fleet::srv::UpdateFleetRobotState>(
-        request, fleet_state_client_, action_name);
+    SendAndAdvance<robot_interfaces_fleet::srv::UpdateFleetRobotState>(request, fleet_state_client_,
+                                                                       action_name);
   }
 
   bool enabled_ = true;
@@ -1080,27 +1084,36 @@ private:
   rclcpp::TimerBase::SharedPtr timer_;
   rclcpp::Client<robot_interfaces_facility::srv::ConfirmLoad>::SharedPtr load_client_;
   rclcpp::Client<robot_interfaces_facility::srv::ConfirmUnload>::SharedPtr unload_client_;
-  rclcpp::Client<robot_interfaces_facility::srv::ExecuteTopModuleAction>::SharedPtr top_module_client_;
-  rclcpp::Client<robot_interfaces_facility::srv::RequestStationConfirmation>::SharedPtr confirmation_client_;
+  rclcpp::Client<robot_interfaces_facility::srv::ExecuteTopModuleAction>::SharedPtr
+      top_module_client_;
+  rclcpp::Client<robot_interfaces_facility::srv::RequestStationConfirmation>::SharedPtr
+      confirmation_client_;
   rclcpp::Client<robot_interfaces_facility::srv::ReserveFacilityResource>::SharedPtr door_client_;
   rclcpp::Client<robot_interfaces_facility::srv::RequestLiftSession>::SharedPtr lift_client_;
   rclcpp::Client<robot_interfaces_mission::srv::RequestOpportunityCharging>::SharedPtr
       opportunity_charging_client_;
-  rclcpp::Client<robot_interfaces_navigation::srv::RequestRelocalization>::SharedPtr relocalization_client_;
-  rclcpp::Client<robot_interfaces_navigation::srv::SetInitialPoseFromStation>::SharedPtr initial_pose_client_;
+  rclcpp::Client<robot_interfaces_navigation::srv::RequestRelocalization>::SharedPtr
+      relocalization_client_;
+  rclcpp::Client<robot_interfaces_navigation::srv::SetInitialPoseFromStation>::SharedPtr
+      initial_pose_client_;
   rclcpp::Client<robot_interfaces_mission::srv::BlockStationRoute>::SharedPtr block_route_client_;
-  rclcpp::Client<robot_interfaces_mission::srv::UnblockStationRoute>::SharedPtr unblock_route_client_;
+  rclcpp::Client<robot_interfaces_mission::srv::UnblockStationRoute>::SharedPtr
+      unblock_route_client_;
   rclcpp::Client<robot_interfaces_navigation::srv::SetDynamicSpeedLimit>::SharedPtr speed_client_;
   rclcpp::Client<robot_interfaces_mission::srv::RequestDocking>::SharedPtr docking_client_;
   rclcpp::Client<robot_interfaces_mission::srv::GetDockState>::SharedPtr dock_state_client_;
   rclcpp::Client<robot_interfaces_mission::srv::RequestUndocking>::SharedPtr undocking_client_;
   rclcpp::Client<robot_interfaces_business::srv::SubmitOrder>::SharedPtr station_order_client_;
-  rclcpp::Client<robot_interfaces_mission::srv::ClearTrafficReservation>::SharedPtr clear_traffic_client_;
-  rclcpp::Client<robot_interfaces_mission::srv::CancelQueuedMission>::SharedPtr cancel_queued_client_;
+  rclcpp::Client<robot_interfaces_mission::srv::ClearTrafficReservation>::SharedPtr
+      clear_traffic_client_;
+  rclcpp::Client<robot_interfaces_mission::srv::CancelQueuedMission>::SharedPtr
+      cancel_queued_client_;
   rclcpp::Client<robot_interfaces_mission::srv::ListMissionEvents>::SharedPtr events_client_;
   rclcpp::Client<robot_interfaces_fleet::srv::UpdateFleetRobotState>::SharedPtr fleet_state_client_;
-  rclcpp::Client<robot_interfaces_navigation::srv::ReportObstacleBlockage>::SharedPtr obstacle_client_;
-  rclcpp::Client<robot_interfaces_navigation::srv::ClearObstacleBlockage>::SharedPtr clear_obstacle_client_;
+  rclcpp::Client<robot_interfaces_navigation::srv::ReportObstacleBlockage>::SharedPtr
+      obstacle_client_;
+  rclcpp::Client<robot_interfaces_navigation::srv::ClearObstacleBlockage>::SharedPtr
+      clear_obstacle_client_;
   rclcpp::Publisher<geometry_msgs::msg::Twist>::SharedPtr startup_cmd_publisher_;
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr timeline_publisher_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr startup_odom_subscription_;

@@ -18,7 +18,7 @@ namespace robot_hardware
   namespace
   {
     constexpr double kPi = 3.14159265358979323846264338327950288;
-  } // namespace
+  }  // namespace
 
   TEST(PacketTest, EncodeCommand_ValidCommand_FormatsLineProtocol)
   {
@@ -252,4 +252,4 @@ namespace robot_hardware
     EXPECT_NEAR(estimated.angular_z_radps, command.angular_z_radps, 1e-9);
   }
 
-} // namespace robot_hardware
+}  // namespace robot_hardware

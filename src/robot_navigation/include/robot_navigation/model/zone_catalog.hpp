@@ -81,8 +81,8 @@ namespace robot_navigation
      * @param default_speed_limit_mps 线速度（米/秒）
      * @return 计算结果。
      */
-    ZoneEvaluation EvaluatePoint(
-        const std::string &map_name, double x, double y, double default_speed_limit_mps) const;
+    ZoneEvaluation EvaluatePoint(const std::string &map_name, double x, double y,
+                                 double default_speed_limit_mps) const;
 
   private:
     std::filesystem::path zones_file_;
@@ -109,4 +109,4 @@ namespace robot_navigation
    */
   std::optional<std::string> ValidateZone(const MapZone &zone);
 
-} // namespace robot_navigation
+}  // namespace robot_navigation

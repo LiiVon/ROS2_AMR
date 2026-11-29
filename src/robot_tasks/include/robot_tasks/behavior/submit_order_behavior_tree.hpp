@@ -11,36 +11,39 @@
 
 #include "robot_tasks/routing/submit_order_router.hpp"
 
-namespace robot_tasks {
+namespace robot_tasks
+{
 
-/**
- * @brief SubmitOrderBehaviorTreeInput 数据结构定义
- */
-struct SubmitOrderBehaviorTreeInput {
-  SubmitOrderInput request;
-};
+  /**
+   * @brief SubmitOrderBehaviorTreeInput 数据结构定义
+   */
+  struct SubmitOrderBehaviorTreeInput
+  {
+    SubmitOrderInput request;
+  };
 
-/**
- * @brief 提交订单行为树结果（SubmitOrderBehaviorTreeResult）
- */
-struct SubmitOrderBehaviorTreeResult {
-  bool success = false;
-  std::string branch;
-  std::string message;
-  std::optional<SubmitOrderRoute> route;
-};
+  /**
+   * @brief 提交订单行为树结果（SubmitOrderBehaviorTreeResult）
+   */
+  struct SubmitOrderBehaviorTreeResult
+  {
+    bool success = false;
+    std::string branch;
+    std::string message;
+    std::optional<SubmitOrderRoute> route;
+  };
 
-/**
- * @brief DefaultSubmitOrderBehaviorTreeXml。
- * @return 描述性字符串。
- */
-std::string DefaultSubmitOrderBehaviorTreeXml();
-/**
- * @brief 周期推进提交订单行为树。
- * @param input 参数
- * @return 计算结果。
- */
-SubmitOrderBehaviorTreeResult TickSubmitOrderBehaviorTree(
-    const SubmitOrderBehaviorTreeInput& input);
+  /**
+   * @brief DefaultSubmitOrderBehaviorTreeXml。
+   * @return 描述性字符串。
+   */
+  std::string DefaultSubmitOrderBehaviorTreeXml();
+  /**
+   * @brief 周期推进提交订单行为树。
+   * @param input 参数
+   * @return 计算结果。
+   */
+  SubmitOrderBehaviorTreeResult
+  TickSubmitOrderBehaviorTree(const SubmitOrderBehaviorTreeInput &input);
 
 }  // namespace robot_tasks

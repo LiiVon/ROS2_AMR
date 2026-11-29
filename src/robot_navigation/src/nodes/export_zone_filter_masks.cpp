@@ -17,11 +17,10 @@ namespace
 
   void PrintUsage(const char *executable)
   {
-    std::cerr << "usage: " << executable
-              << " <map_yaml> <zones_yaml> <output_dir> [map_name]\n";
+    std::cerr << "usage: " << executable << " <map_yaml> <zones_yaml> <output_dir> [map_name]\n";
   }
 
-} // namespace
+}  // namespace
 
 int main(int argc, char **argv)
 {

@@ -56,16 +56,18 @@ namespace
     return angle;
   }
 
-} // namespace
+}  // namespace
 
 class Robot2FleetDemoDriverNode final : public rclcpp::Node
 {
 public:
-  Robot2FleetDemoDriverNode() : Node("robot2_fleet_demo_driver_node")
+  Robot2FleetDemoDriverNode()
+      : Node("robot2_fleet_demo_driver_node")
   {
     robot_id_ = declare_parameter<std::string>("robot_id", "robot_2");
     initial_station_id_ = declare_parameter<std::string>("initial_station_id", "dock");
-    stations_service_ = declare_parameter<std::string>("stations_service", "/mission/list_stations");
+    stations_service_ =
+        declare_parameter<std::string>("stations_service", "/mission/list_stations");
     fleet_service_ = declare_parameter<std::string>("fleet_service", "/fleet/list_robots");
     update_fleet_service_ =
         declare_parameter<std::string>("update_fleet_service", "/fleet/update_robot_state");
@@ -83,31 +85,37 @@ public:
     odom_yaw_sign_ = declare_parameter<double>("odom_yaw_sign", -1.0);
     angular_command_sign_ = declare_parameter<double>("angular_command_sign", -1.0);
 
-    stations_client_ = create_client<robot_interfaces_mission::srv::ListStations>(stations_service_);
+    stations_client_ =
+        create_client<robot_interfaces_mission::srv::ListStations>(stations_service_);
     fleet_client_ = create_client<robot_interfaces_fleet::srv::ListFleetRobots>(fleet_service_);
     update_fleet_client_ =
         create_client<robot_interfaces_fleet::srv::UpdateFleetRobotState>(update_fleet_service_);
     cmd_publisher_ = create_publisher<geometry_msgs::msg::Twist>(cmd_vel_topic_, 10);
     odom_subscription_ = create_subscription<nav_msgs::msg::Odometry>(
-        odom_topic_, 10, [this](nav_msgs::msg::Odometry::SharedPtr msg)
+        odom_topic_, 10,
+        [this](nav_msgs::msg::Odometry::SharedPtr msg)
         {
           pose_.x = msg->pose.pose.position.x;
           pose_.y = msg->pose.pose.position.y;
           pose_.yaw = YawFromQuaternion(msg->pose.pose.orientation);
-          have_pose_ = true; });
+          have_pose_ = true;
+        });
     main_odom_subscription_ = create_subscription<nav_msgs::msg::Odometry>(
-        main_odom_topic_, 10, [this](nav_msgs::msg::Odometry::SharedPtr msg)
+        main_odom_topic_, 10,
+        [this](nav_msgs::msg::Odometry::SharedPtr msg)
         {
           main_pose_.x = msg->pose.pose.position.x;
           main_pose_.y = msg->pose.pose.position.y;
           main_pose_.yaw = YawFromQuaternion(msg->pose.pose.orientation);
-          have_main_pose_ = true; });
+          have_main_pose_ = true;
+        });
 
-    timer_ = create_wall_timer(
-        std::chrono::duration_cast<std::chrono::nanoseconds>(
-            std::chrono::duration<double>(control_period_s_)),
-        [this]()
-        { Tick(); });
+    timer_ = create_wall_timer(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                   std::chrono::duration<double>(control_period_s_)),
+                               [this]()
+                               {
+                                 Tick();
+                               });
   }
 
 private:
@@ -145,9 +153,8 @@ private:
     const double target_heading = std::atan2(dy, dx);
     const double heading_error = NormalizeAngle(target_heading - world_pose.yaw);
     geometry_msgs::msg::Twist cmd;
-    cmd.angular.z =
-        angular_command_sign_ *
-        std::clamp(1.6 * heading_error, -max_angular_radps_, max_angular_radps_);
+    cmd.angular.z = angular_command_sign_ *
+                    std::clamp(1.6 * heading_error, -max_angular_radps_, max_angular_radps_);
     if (std::abs(heading_error) < linear_heading_tolerance_rad_)
     {
       const double distance_scale = std::clamp(distance / slow_radius_m_, 0.25, 1.0);
@@ -166,23 +173,29 @@ private:
     stations_request_pending_ = true;
     auto request = std::make_shared<robot_interfaces_mission::srv::ListStations::Request>();
     stations_client_->async_send_request(
-        request, [this](rclcpp::Client<robot_interfaces_mission::srv::ListStations>::SharedFuture future)
+        request,
+        [this](rclcpp::Client<robot_interfaces_mission::srv::ListStations>::SharedFuture future)
         {
           stations_request_pending_ = false;
           const auto response = future.get();
-          if (!response->success) {
+          if (!response->success)
+          {
             return;
           }
           std::map<std::string, Pose2D> stations;
-          for (std::size_t i = 0; i < response->station_ids.size(); ++i) {
-            if (i >= response->x.size() || i >= response->y.size() || i >= response->yaw.size()) {
+          for (std::size_t i = 0; i < response->station_ids.size(); ++i)
+          {
+            if (i >= response->x.size() || i >= response->y.size() || i >= response->yaw.size())
+            {
               continue;
             }
             stations[response->station_ids[i]] = {response->x[i], response->y[i], response->yaw[i]};
           }
-          if (!stations.empty()) {
+          if (!stations.empty())
+          {
             stations_ = std::move(stations);
-          } });
+          }
+        });
   }
 
   void PollFleet()
@@ -230,9 +243,8 @@ private:
     arrival_reported_ = false;
   }
 
-  bool ShouldPoll(
-      std::chrono::steady_clock::time_point &last_poll,
-      const std::chrono::steady_clock::duration period)
+  bool ShouldPoll(std::chrono::steady_clock::time_point &last_poll,
+                  const std::chrono::steady_clock::duration period)
   {
     const auto now = std::chrono::steady_clock::now();
     if (last_poll.time_since_epoch().count() != 0 && now - last_poll < period)
@@ -293,7 +305,8 @@ private:
     request->update_current_station_id = true;
     update_fleet_client_->async_send_request(
         request,
-        [this](rclcpp::Client<robot_interfaces_fleet::srv::UpdateFleetRobotState>::SharedFuture future)
+        [this](
+            rclcpp::Client<robot_interfaces_fleet::srv::UpdateFleetRobotState>::SharedFuture future)
         {
           arrival_report_pending_ = false;
           arrival_reported_ = future.get()->success;
@@ -346,7 +359,8 @@ private:
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr main_odom_subscription_;
   rclcpp::Client<robot_interfaces_mission::srv::ListStations>::SharedPtr stations_client_;
   rclcpp::Client<robot_interfaces_fleet::srv::ListFleetRobots>::SharedPtr fleet_client_;
-  rclcpp::Client<robot_interfaces_fleet::srv::UpdateFleetRobotState>::SharedPtr update_fleet_client_;
+  rclcpp::Client<robot_interfaces_fleet::srv::UpdateFleetRobotState>::SharedPtr
+      update_fleet_client_;
 };
 
 int main(int argc, char **argv)

@@ -1,0 +1,74 @@
+---
+# 全项目 C++ 统一风格：Allman 大括号 + 2 空格缩进 + Doxygen 注释保留
+# 风格基准：src/robot_hardware/test/chassis_hardware_interface_test.cpp
+#
+# 用法：
+#   clang-format -i <file...>          # 单文件/批量
+#   tools/format_cpp.sh                # 全仓库（含 .inc 类片段文件）
+Language: Cpp
+BasedOnStyle: LLVM
+
+# ---------- 缩进 ----------
+IndentWidth: 2
+TabWidth: 2
+UseTab: Never
+NamespaceIndentation: All
+ContinuationIndentWidth: 4
+ConstructorInitializerIndentWidth: 4
+
+# ---------- 大括号：Allman（所有大括号另起一行） ----------
+BreakBeforeBraces: Allman
+# 访问修饰符与 class/struct 关键字对齐（2 空格缩进下的自然结果）
+AccessModifierOffset: -2
+# switch 的 case 与 switch 对齐
+IndentCaseLabels: false
+
+# ---------- 行宽与换行 ----------
+ColumnLimit: 100
+AlignAfterOpenBracket: Align
+BinPackArguments: true
+BinPackParameters: true
+BreakBeforeBinaryOperators: None
+BreakBeforeTernaryOperators: true
+# 不拆分字符串字面量：topic 名、CSV 表头等必须保持完整，便于搜索与审查
+BreakStringLiterals: false
+BreakConstructorInitializers: BeforeColon
+PackConstructorInitializers: Never
+
+# ---------- 指针与引用：靠右（const std::string &name） ----------
+PointerAlignment: Right
+ReferenceAlignment: Right
+DerivePointerAlignment: false
+
+# ---------- 短语句不压行：一行一件事 ----------
+AllowShortFunctionsOnASingleLine: None
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortBlocksOnASingleLine: Never
+AllowShortCaseLabelsOnASingleLine: false
+AllowShortEnumsOnASingleLine: false
+AllowShortLambdasOnASingleLine: None
+
+# ---------- 初始化列表 ----------
+Cpp11BracedListStyle: true
+SpaceBeforeCpp11BracedList: false
+SpaceInEmptyBlock: false
+SpaceBeforeParens: ControlStatements
+
+# ---------- 注释：保留 Doxygen 块（对齐星号、按行宽重排） ----------
+ReflowComments: true
+SpacesBeforeTrailingComments: 2
+
+# ---------- include 与空行 ----------
+SortIncludes: false
+IncludeBlocks: Preserve
+MaxEmptyLinesToKeep: 1
+KeepEmptyLinesAtTheStartOfBlocks: false
+FixNamespaceComments: true
+IndentPPDirectives: None
+
+# ---------- 对齐：不做列对齐，避免无意义 diff ----------
+AlignConsecutiveAssignments: false
+AlignConsecutiveDeclarations: false
+AlignTrailingComments: false
+...

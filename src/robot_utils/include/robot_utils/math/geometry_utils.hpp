@@ -51,4 +51,4 @@ namespace robot_utils
     return q;
   }
 
-} // namespace robot_utils
+}  // namespace robot_utils

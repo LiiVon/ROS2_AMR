@@ -22,9 +22,12 @@ namespace topics = robot_utils::topics;
 
 using namespace std::chrono_literals;
 
-class VirtualRcNode final : public rclcpp::Node {
- public:
-  VirtualRcNode() : Node("virtual_rc_node") {
+class VirtualRcNode final : public rclcpp::Node
+{
+public:
+  VirtualRcNode()
+      : Node("virtual_rc_node")
+  {
     publish_rate_hz_ = declare_parameter<double>("publish_rate_hz", 20.0);
     max_linear_mps_ = declare_parameter<double>("max_linear_mps", 0.5);
     max_angular_radps_ = declare_parameter<double>("max_angular_radps", 1.2);
@@ -32,19 +35,23 @@ class VirtualRcNode final : public rclcpp::Node {
     command_timeout_ms_ = declare_parameter<int>("command_timeout_ms", 200);
 
     // 参数防御：除零与非法速率会让下面生成 NaN/Inf 指令或 0ms 定时器。
-    if (!(publish_rate_hz_ >= 1.0) || !std::isfinite(publish_rate_hz_)) {
+    if (!(publish_rate_hz_ >= 1.0) || !std::isfinite(publish_rate_hz_))
+    {
       RCLCPP_WARN(get_logger(), "publish_rate_hz must be >= 1.0, using 20.0");
       publish_rate_hz_ = 20.0;
     }
-    if (!(max_linear_mps_ > 0.0) || !std::isfinite(max_linear_mps_)) {
+    if (!(max_linear_mps_ > 0.0) || !std::isfinite(max_linear_mps_))
+    {
       RCLCPP_WARN(get_logger(), "max_linear_mps must be > 0, using 0.5");
       max_linear_mps_ = 0.5;
     }
-    if (!(max_angular_radps_ > 0.0) || !std::isfinite(max_angular_radps_)) {
+    if (!(max_angular_radps_ > 0.0) || !std::isfinite(max_angular_radps_))
+    {
       RCLCPP_WARN(get_logger(), "max_angular_radps must be > 0, using 1.2");
       max_angular_radps_ = 1.2;
     }
-    if (command_timeout_ms_ <= 0) {
+    if (command_timeout_ms_ <= 0)
+    {
       RCLCPP_WARN(get_logger(), "command_timeout_ms must be > 0, using 200");
       command_timeout_ms_ = 200;
     }
@@ -54,11 +61,12 @@ class VirtualRcNode final : public rclcpp::Node {
     teleop_publisher_ = create_publisher<geometry_msgs::msg::Twist>(topics::kTeleopCmdVel, 10);
     cmd_subscription_ = create_subscription<geometry_msgs::msg::Twist>(
         topics::kVirtualRcCmdVel, 10,
-        [this](geometry_msgs::msg::Twist::SharedPtr msg) {
-          if (!IsFinite(*msg)) {
-            RCLCPP_WARN_THROTTLE(
-                get_logger(), *get_clock(), 2000,
-                "ignoring non-finite virtual rc command on /cmd_vel/virtual_rc");
+        [this](geometry_msgs::msg::Twist::SharedPtr msg)
+        {
+          if (!IsFinite(*msg))
+          {
+            RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 2000,
+                                 "ignoring non-finite virtual rc command on /cmd_vel/virtual_rc");
             return;
           }
           virtual_cmd_ = *msg;
@@ -68,35 +76,44 @@ class VirtualRcNode final : public rclcpp::Node {
     set_takeover_service_ = create_service<std_srvs::srv::SetBool>(
         "/teleop/set_manual_takeover",
         [this](const std::shared_ptr<std_srvs::srv::SetBool::Request> request,
-               std::shared_ptr<std_srvs::srv::SetBool::Response> response) {
+               std::shared_ptr<std_srvs::srv::SetBool::Response> response)
+        {
           manual_takeover_ = request->data;
           response->success = true;
-          response->message = manual_takeover_ ? "manual takeover active" : "manual takeover cleared";
+          response->message =
+              manual_takeover_ ? "manual takeover active" : "manual takeover cleared";
         });
 
     const auto period = std::chrono::duration<double>(1.0 / std::max(1.0, publish_rate_hz_));
-    timer_ = create_wall_timer(
-        std::chrono::duration_cast<std::chrono::milliseconds>(period), [this]() { Tick(); });
+    timer_ = create_wall_timer(std::chrono::duration_cast<std::chrono::milliseconds>(period),
+                               [this]()
+                               {
+                                 Tick();
+                               });
   }
 
- private:
+private:
   // deadman：超过 command_timeout_ms 未收到新指令即视为指令失效。
   // 不回发缓存指令，避免上层进程崩溃后车按最后速度持续运动。
-  bool CommandFresh() const {
-    if (!have_command_) {
+  bool CommandFresh() const
+  {
+    if (!have_command_)
+    {
       return false;
     }
     const auto age_ms = (now() - last_command_stamp_).nanoseconds() / 1000000;
     return age_ms <= command_timeout_ms_;
   }
 
-  static bool IsFinite(const geometry_msgs::msg::Twist& twist) {
+  static bool IsFinite(const geometry_msgs::msg::Twist &twist)
+  {
     return std::isfinite(twist.linear.x) && std::isfinite(twist.linear.y) &&
            std::isfinite(twist.linear.z) && std::isfinite(twist.angular.x) &&
            std::isfinite(twist.angular.y) && std::isfinite(twist.angular.z);
   }
 
-  void Tick() {
+  void Tick()
+  {
     const bool fresh = CommandFresh();
     std_msgs::msg::Bool takeover;
     takeover.data = manual_takeover_;
@@ -107,31 +124,36 @@ class VirtualRcNode final : public rclcpp::Node {
     sensor_msgs::msg::Joy joy;
     joy.header.stamp = now();
     joy.header.frame_id = "virtual_rc";
-    joy.axes = {
-        ClampAxis(command.linear.y / max_linear_mps_),
-        ClampAxis(command.linear.x / max_linear_mps_),
-        ClampAxis(command.angular.z / max_angular_radps_)};
+    joy.axes = {ClampAxis(command.linear.y / max_linear_mps_),
+                ClampAxis(command.linear.x / max_linear_mps_),
+                ClampAxis(command.angular.z / max_angular_radps_)};
     joy.buttons = {manual_takeover_ ? 1 : 0};
     joy_publisher_->publish(joy);
 
-    if (!manual_takeover_) {
+    if (!manual_takeover_)
+    {
       return;
     }
-    if (!fresh) {
-      if (!stale_warned_) {
+    if (!fresh)
+    {
+      if (!stale_warned_)
+      {
         RCLCPP_WARN(get_logger(),
                     "virtual rc command stale (no /cmd_vel/virtual_rc within %d ms); "
                     "publishing zero twist",
                     command_timeout_ms_);
         stale_warned_ = true;
-      } else {
-        RCLCPP_DEBUG_THROTTLE(
-            get_logger(), *get_clock(), 2000,
-            "virtual rc command stale (no /cmd_vel/virtual_rc within %d ms); "
-            "publishing zero twist",
-            command_timeout_ms_);
       }
-    } else {
+      else
+      {
+        RCLCPP_DEBUG_THROTTLE(get_logger(), *get_clock(), 2000,
+                              "virtual rc command stale (no /cmd_vel/virtual_rc within %d ms); "
+                              "publishing zero twist",
+                              command_timeout_ms_);
+      }
+    }
+    else
+    {
       stale_warned_ = false;
     }
     geometry_msgs::msg::Twist limited = command;
@@ -141,11 +163,13 @@ class VirtualRcNode final : public rclcpp::Node {
     teleop_publisher_->publish(limited);
   }
 
-  static double Clamp(const double value, const double low, const double high) {
+  static double Clamp(const double value, const double low, const double high)
+  {
     return std::min(std::max(value, low), high);
   }
 
-  static float ClampAxis(const double value) {
+  static float ClampAxis(const double value)
+  {
     return static_cast<float>(Clamp(value, -1.0, 1.0));
   }
 
@@ -166,7 +190,8 @@ class VirtualRcNode final : public rclcpp::Node {
   rclcpp::TimerBase::SharedPtr timer_;
 };
 
-int main(int argc, char** argv) {
+int main(int argc, char **argv)
+{
   rclcpp::init(argc, argv);
   rclcpp::spin(std::make_shared<VirtualRcNode>());
   rclcpp::shutdown();

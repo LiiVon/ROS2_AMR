@@ -17,20 +17,16 @@ namespace
   {
     constexpr double path_yaw = 0.0;
 
-    EXPECT_NEAR(robot_path_tracking::SignedLateralError(0.0, 0.0, path_yaw, 0.0, 1.0),
-                1.0, 1e-9);
-    EXPECT_NEAR(robot_path_tracking::SignedLateralError(0.0, 0.0, path_yaw, 0.0, -1.0),
-                -1.0, 1e-9);
+    EXPECT_NEAR(robot_path_tracking::SignedLateralError(0.0, 0.0, path_yaw, 0.0, 1.0), 1.0, 1e-9);
+    EXPECT_NEAR(robot_path_tracking::SignedLateralError(0.0, 0.0, path_yaw, 0.0, -1.0), -1.0, 1e-9);
   }
 
   TEST(TrackingMathTest, SignedLateralErrorRotatesWithPathYaw)
   {
     constexpr double path_yaw = M_PI_2;
 
-    EXPECT_NEAR(robot_path_tracking::SignedLateralError(0.0, 0.0, path_yaw, -1.0, 0.0),
-                1.0, 1e-9);
-    EXPECT_NEAR(robot_path_tracking::SignedLateralError(0.0, 0.0, path_yaw, 1.0, 0.0),
-                -1.0, 1e-9);
+    EXPECT_NEAR(robot_path_tracking::SignedLateralError(0.0, 0.0, path_yaw, -1.0, 0.0), 1.0, 1e-9);
+    EXPECT_NEAR(robot_path_tracking::SignedLateralError(0.0, 0.0, path_yaw, 1.0, 0.0), -1.0, 1e-9);
   }
 
   TEST(TrackingMathTest, ForwardProjectionSeparatesForwardAndBehindTargets)
@@ -55,4 +51,4 @@ namespace
     EXPECT_FALSE(robot_path_tracking::IsFinalWaypointReached(2, 3, 0.001, -0.10));
   }
 
-} // namespace
+}  // namespace

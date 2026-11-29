@@ -32,8 +32,11 @@ namespace robot_navigation
 
     std::string ToLower(std::string value)
     {
-      std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c)
-                     { return static_cast<char>(std::tolower(c)); });
+      std::transform(value.begin(), value.end(), value.begin(),
+                     [](unsigned char c)
+                     {
+                       return static_cast<char>(std::tolower(c));
+                     });
       return value;
     }
 
@@ -45,9 +48,8 @@ namespace robot_navigation
     std::string StripQuotes(std::string value)
     {
       value = Trim(value);
-      if (value.size() >= 2U &&
-          ((value.front() == '"' && value.back() == '"') ||
-           (value.front() == '\'' && value.back() == '\'')))
+      if (value.size() >= 2U && ((value.front() == '"' && value.back() == '"') ||
+                                 (value.front() == '\'' && value.back() == '\'')))
       {
         return value.substr(1, value.size() - 2);
       }
@@ -135,8 +137,8 @@ namespace robot_navigation
       return {std::stoi(width_text), std::stoi(height_text)};
     }
 
-    std::filesystem::path ResolveRelativeTo(
-        const std::filesystem::path &base_file, const std::filesystem::path &maybe_relative)
+    std::filesystem::path ResolveRelativeTo(const std::filesystem::path &base_file,
+                                            const std::filesystem::path &maybe_relative)
     {
       if (maybe_relative.is_absolute())
       {
@@ -195,8 +197,8 @@ namespace robot_navigation
       }
     }
 
-    void WriteMaskYaml(const std::filesystem::path &yaml_path, const std::filesystem::path &pgm_name,
-                       const OccupancyMapInfo &map_info)
+    void WriteMaskYaml(const std::filesystem::path &yaml_path,
+                       const std::filesystem::path &pgm_name, const OccupancyMapInfo &map_info)
     {
       std::ofstream output(yaml_path);
       if (!output)
@@ -223,7 +225,8 @@ namespace robot_navigation
         throw std::runtime_error("failed to write " + yaml_path.string());
       }
       output << "# Nav2 costmap filter profile generated from robot_navigation map zones.\n";
-      output << "# Include these nodes/profile only after validating the mask servers in your launch.\n";
+      output
+          << "# Include these nodes/profile only after validating the mask servers in your launch.\n";
       output << "keepout_filter_mask_server:\n";
       output << "  ros__parameters:\n";
       output << "    yaml_filename: " << keepout_mask_yaml.filename().string() << "\n";
@@ -266,7 +269,7 @@ namespace robot_navigation
       output << "    speed_limit_topic: /speed_limit\n";
     }
 
-  } // namespace
+  }  // namespace
 
   OccupancyMapInfo LoadOccupancyMapInfo(const std::filesystem::path &map_yaml)
   {
@@ -318,8 +321,8 @@ namespace robot_navigation
     return map_info;
   }
 
-  ZoneFilterMaskGrid BuildZoneFilterMaskGrid(
-      const OccupancyMapInfo &map_info, const std::vector<MapZone> &zones)
+  ZoneFilterMaskGrid BuildZoneFilterMaskGrid(const OccupancyMapInfo &map_info,
+                                             const std::vector<MapZone> &zones)
   {
     if (map_info.width <= 0 || map_info.height <= 0 || map_info.resolution <= 0.0)
     {
@@ -379,9 +382,9 @@ namespace robot_navigation
     return grid;
   }
 
-  ZoneFilterExportSummary WriteZoneFilterMaskAssets(
-      const OccupancyMapInfo &map_info, const ZoneFilterMaskGrid &grid,
-      const std::filesystem::path &output_dir)
+  ZoneFilterExportSummary WriteZoneFilterMaskAssets(const OccupancyMapInfo &map_info,
+                                                    const ZoneFilterMaskGrid &grid,
+                                                    const std::filesystem::path &output_dir)
   {
     std::filesystem::create_directories(output_dir);
     const auto keepout_pgm = output_dir / (map_info.map_name + "_keepout_mask.pgm");
@@ -405,4 +408,4 @@ namespace robot_navigation
     return summary;
   }
 
-} // namespace robot_navigation
+}  // namespace robot_navigation

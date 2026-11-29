@@ -26,19 +26,20 @@ namespace
 
   constexpr std::size_t kMaxFrameLength = 256U;
 
-  double DecodeInt16Scaled(const std::vector<uint8_t> &data, const std::size_t offset, const double scale)
+  double DecodeInt16Scaled(const std::vector<uint8_t> &data, const std::size_t offset,
+                           const double scale)
   {
     if (offset + 1 >= data.size())
     {
       return 0.0;
     }
-    const auto raw =
-        static_cast<int16_t>(static_cast<uint16_t>(data[offset] << 8) | static_cast<uint16_t>(data[offset + 1]));
+    const auto raw = static_cast<int16_t>(static_cast<uint16_t>(data[offset] << 8) |
+                                          static_cast<uint16_t>(data[offset + 1]));
     return static_cast<double>(raw) / scale;
   }
 
-  geometry_msgs::msg::Quaternion QuaternionFromEuler(
-      const double roll, const double pitch, const double yaw)
+  geometry_msgs::msg::Quaternion QuaternionFromEuler(const double roll, const double pitch,
+                                                     const double yaw)
   {
     const double cy = std::cos(yaw * 0.5);
     const double sy = std::sin(yaw * 0.5);
@@ -54,12 +55,13 @@ namespace
     return q;
   }
 
-} // namespace
+}  // namespace
 
 class Imu100d4ParserNode final : public rclcpp::Node
 {
 public:
-  Imu100d4ParserNode() : Node("imu_100d4_parser_node")
+  Imu100d4ParserNode()
+      : Node("imu_100d4_parser_node")
   {
     input_topic_ = declare_parameter<std::string>("input_topic", topics::kImuRawBytes);
     output_topic_ = declare_parameter<std::string>("output_topic", topics::kImu);
@@ -68,7 +70,9 @@ public:
     subscription_ = create_subscription<std_msgs::msg::UInt8MultiArray>(
         input_topic_, 10,
         [this](std_msgs::msg::UInt8MultiArray::SharedPtr msg)
-        { Parse(msg->data); });
+        {
+          Parse(msg->data);
+        });
     imu_publisher_ = create_publisher<sensor_msgs::msg::Imu>(output_topic_, 10);
     state_publisher_ = create_publisher<std_msgs::msg::String>(topics::kImuCalibrationState, 10);
     start_calib_service_ = create_service<std_srvs::srv::Trigger>(
@@ -91,8 +95,11 @@ public:
           response->message = "100D4 magnetic calibration stop command queued";
           PublishState();
         });
-    timer_ = create_wall_timer(std::chrono::seconds(1), [this]()
-                               { PublishState(); });
+    timer_ = create_wall_timer(std::chrono::seconds(1),
+                               [this]()
+                               {
+                                 PublishState();
+                               });
   }
 
 private:
@@ -147,8 +154,7 @@ private:
     constexpr std::size_t kMaxBufferBytes = 4096U;
     if (buffer_.size() > kMaxBufferBytes)
     {
-      buffer_.erase(buffer_.begin(),
-                    buffer_.end() - static_cast<long>(kMaxBufferBytes));
+      buffer_.erase(buffer_.begin(), buffer_.end() - static_cast<long>(kMaxBufferBytes));
     }
   }
 

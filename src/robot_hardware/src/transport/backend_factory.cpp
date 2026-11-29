@@ -16,32 +16,29 @@
 namespace robot_hardware::transport
 {
 
-    std::unique_ptr<Backend> CreateBackend(
-        const std::string &backend,
-        const BackendConfig &config)
+  std::unique_ptr<Backend> CreateBackend(const std::string &backend, const BackendConfig &config)
+  {
+    // 1. 显式创建模拟底盘后端。
+    if (backend == "mock")
     {
-        // 1. 显式创建模拟底盘后端。
-        if (backend == "mock")
-        {
-            return std::make_unique<MockBackend>();
-        }
-
-        // 2. 创建串口通信后端。
-        if (backend == "serial")
-        {
-            return std::make_unique<SerialBackend>(config);
-        }
-
-        // 3. 创建 UDP 通信后端。
-        if (backend == "udp")
-        {
-            return std::make_unique<UdpBackend>(config);
-        }
-
-        // 4. 未知类型直接报错，不允许静默回退到 Mock。
-        throw std::invalid_argument(
-            "Unsupported chassis backend: '" + backend +
-            "'. Supported backends: mock, serial, udp.");
+      return std::make_unique<MockBackend>();
     }
 
-} // namespace robot_hardware
+    // 2. 创建串口通信后端。
+    if (backend == "serial")
+    {
+      return std::make_unique<SerialBackend>(config);
+    }
+
+    // 3. 创建 UDP 通信后端。
+    if (backend == "udp")
+    {
+      return std::make_unique<UdpBackend>(config);
+    }
+
+    // 4. 未知类型直接报错，不允许静默回退到 Mock。
+    throw std::invalid_argument("Unsupported chassis backend: '" + backend +
+                                "'. Supported backends: mock, serial, udp.");
+  }
+
+}  // namespace robot_hardware::transport

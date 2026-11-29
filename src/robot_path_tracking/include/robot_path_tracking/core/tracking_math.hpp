@@ -36,9 +36,8 @@ namespace robot_path_tracking
    * @param robot_y 数值参数
    * @return 计算结果（数值）。
    */
-  inline double SignedLateralError(const double path_x, const double path_y,
-                                   const double path_yaw, const double robot_x,
-                                   const double robot_y)
+  inline double SignedLateralError(const double path_x, const double path_y, const double path_yaw,
+                                   const double robot_x, const double robot_y)
   {
     const double dx = path_x - robot_x;
     const double dy = path_y - robot_y;
@@ -65,12 +64,11 @@ namespace robot_path_tracking
    * @param goal_tolerance 数值参数
    * @return 满足条件返回 true，否则返回 false。
    */
-  inline bool IsFinalWaypointReached(
-      const int nearest_index, const std::size_t path_size, const double distance_to_goal,
-      const double goal_tolerance)
+  inline bool IsFinalWaypointReached(const int nearest_index, const std::size_t path_size,
+                                     const double distance_to_goal, const double goal_tolerance)
   {
     return path_size > 0 && nearest_index == static_cast<int>(path_size - 1) &&
            distance_to_goal <= std::max(0.0, goal_tolerance);
   }
 
-} // namespace robot_path_tracking
+}  // namespace robot_path_tracking

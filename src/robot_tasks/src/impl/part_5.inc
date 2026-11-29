@@ -1,756 +1,821 @@
-/**
- * @file part_5.inc
- * @brief （实现细节）。
- * @details 所属包：`robot_tasks`；所在层次：实现细节。
- */
+  // 类体片段 5/6：站点运输预检、派发失败重排队（由 part_4 在成员边界拆出，
+  // 仅为满足单文件 1500 行门禁；include 顺序不可调换）。
 
-  void SendMissionGoal(const NavigateSequence::Goal& goal,
-                       const std::shared_ptr<std_srvs::srv::Trigger::Response>& response,
-                       const std::string& accepted_message) {
-    auto options = rclcpp_action::Client<NavigateSequence>::SendGoalOptions();
-    options.goal_response_callback = [this](GoalHandleNavigateSequence::SharedPtr goal_handle) {
-      if (!goal_handle) {
-        mission_active_ = false;
-        current_goal_handle_.reset();
-        SetState("ERROR", "navigate sequence rejected mission profile", true);
-        return;
-      }
-      current_goal_handle_ = goal_handle;
-      if (cancellation_requested_) {
-        // 取消发生在“goal 已发出、尚未被接受”的窗口内：
-        // 必须在此刻撤销，否则任务会照常执行（用户感知为“取消失效”）。
-        action_client_->async_cancel_goal(goal_handle);
-        SetState("CANCELING", "cancellation applied right after goal acceptance", true);
-        return;
-      }
-      SetState("RUNNING", "mission accepted by navigate sequence", true);
-    };
-    options.result_callback = [this](const GoalHandleNavigateSequence::WrappedResult& result) {
-      const auto dock_profile = LoadDockProfile(nullptr);
-      const std::string completed_mission_id = profile_.has_value() ? profile_->mission_id : "";
-      const bool completed_dock =
-          !completed_mission_id.empty() &&
-          ((dock_profile.has_value() && completed_mission_id == dock_profile->mission_id) ||
-           dock_by_mission_.find(completed_mission_id) != dock_by_mission_.end());
-      mission_active_ = false;
-      paused_ = false;
-      current_goal_handle_.reset();
-      robot_tasks::MissionResultWorkflowInput result_input;
-      result_input.code = ToMissionActionResultCode(result.code);
-      result_input.result_success = result.result && result.result->success;
-      result_input.result_message = result.result ? result.result->message : "";
-      result_input.cancellation_requested = cancellation_requested_;
-      result_input.completed_dock = completed_dock;
-      const auto mission_result = robot_tasks::TickMissionResultBehaviorTree(result_input);
-      if (!mission_result.success) {
-        SetState("ERROR", "mission result behavior tree failed", true);
-        return;
-      }
-      const auto& result_decision = mission_result.decision;
-
-      if (!ApplyMissionResultDecision(
-              result_decision, completed_mission_id, completed_dock)) {
-        return;
-      }
-      ApplyMissionResultPostActions(result_decision, completed_dock, dock_profile);
-    };
-    options.feedback_callback =
-        [this](
-            GoalHandleNavigateSequence::SharedPtr,
-            const std::shared_ptr<const NavigateSequence::Feedback> feedback) {
-          current_goal_index_ = feedback->current_goal_index;
-          if (feedback->state == "paused") {
-            paused_ = true;
-            SetState("PAUSED", feedback->message, true);
-          } else if (paused_) {
-            SetState("PAUSED", feedback->state + ": " + feedback->message, true);
-          } else {
-            SetState("RUNNING", feedback->state + ": " + feedback->message, true);
-          }
-        };
-
-    mission_active_ = true;
-    autostart_sent_ = true;
-    SetState("STARTING", "sending mission profile to navigate sequence", true);
-    action_client_->async_send_goal(goal, options);
-    if (response != nullptr) {
-      response->success = true;
-      response->message = accepted_message;
-    }
-  }
-
-  bool ApplyMissionResultDecision(
-      const robot_tasks::MissionResultWorkflowDecision& result_decision,
-      const std::string& completed_mission_id, const bool completed_dock) {
-    if (result_decision.clear_cancellation_requested) {
-      cancellation_requested_ = false;
-    }
-    if (result_decision.mark_docking_terminal) {
-      MarkDockingMissionTerminal(
-          completed_mission_id, result_decision.docking_terminal_state,
-          result_decision.docking_terminal_message);
-    }
-    if (result_decision.release_all_resources) {
-      ReleaseAllResourcesForMission(completed_mission_id);
-    } else if (result_decision.release_route_locks) {
-      ReleaseRouteLocksForMission(completed_mission_id);
-    }
-
-    if (result_decision.probe_docking_contact_failure) {
-      if (HandleDockingContactFailure(completed_mission_id)) {
-        HandleMissionFailure("docking contact failed", false);
-        return false;
-      }
-    }
-    if (result_decision.reset_failure_retry_count) {
-      current_failure_retry_count_ = 0;
-    }
-    if (result_decision.mark_resource_occupied) {
-      MarkResourceOccupiedForMission(completed_mission_id);
-    }
-    if (result_decision.complete_docking) {
-      CompleteDockingMission(completed_mission_id);
-    }
-
-    if (result_decision.handle_failure) {
-      HandleMissionFailure(result_decision.failure_message, completed_dock);
-    } else {
-      SetState(result_decision.state, result_decision.state_message, result_decision.recoverable);
-    }
-
-    return true;
-  }
-
-  void ApplyMissionResultPostActions(
-      const robot_tasks::MissionResultWorkflowDecision& result_decision,
-      const bool completed_dock,
-      const std::optional<robot_tasks::MissionProfile>& dock_profile) {
-    robot_tasks::MissionResultPostActionRequest request;
-    request.mission_succeeded = result_decision.mission_succeeded;
-    request.return_to_dock_after_mission = return_to_dock_after_mission_;
-    request.completed_dock = completed_dock;
-    request.mission_queue_empty = mission_queue_.empty();
-    request.dock_profile_available = dock_profile.has_value();
-    request.existing_queue_start_requested = queue_start_requested_;
-    request.auto_start_queue = auto_start_queue_;
-    request.queue_running = queue_running_;
-    const auto post_actions = robot_tasks::PlanMissionResultPostActions(request);
-    if (post_actions.queue_dock_after_result) {
-      QueueDockMission(*dock_profile, "mission queue completed");
-    }
-    queue_start_requested_ = post_actions.queue.queue_start_requested;
-    queue_running_ = post_actions.queue.queue_running;
-  }
-
-  void PauseMission(
-      const std::shared_ptr<std_srvs::srv::Trigger::Response>& response) {
-    // 站点运输执行期间 mission_active_ 可能为 false（由 active_station_transport_id_
-    // 表示），必须用 RunnerBusy() 判定，否则操作台无法暂停运输任务。
-    if (!RunnerBusy()) {
-      response->success = false;
-      response->message = "no active mission profile to pause";
-      return;
-    }
-    paused_ = true;
-    SetState("PAUSED", "mission profile pause requested", true);
-    SendControlRequest<std_srvs::srv::Trigger>(pause_client_, pause_service_name_);
-    response->success = true;
-    response->message = "mission profile pause requested";
-  }
-
-  void ResumeMission(
-      const std::shared_ptr<std_srvs::srv::Trigger::Response>& response) {
-    if (!RunnerBusy() || !paused_) {
-      response->success = false;
-      response->message = "no paused mission profile to resume";
-      return;
-    }
-    paused_ = false;
-    SetState("RUNNING", "mission profile resume requested", true);
-    SendControlRequest<std_srvs::srv::Trigger>(resume_client_, resume_service_name_);
-    response->success = true;
-    response->message = "mission profile resume requested";
-  }
-
-  void CancelMission(
-      const std::shared_ptr<std_srvs::srv::Trigger::Response>& response) {
-    if (!RunnerBusy()) {
-      response->success = false;
-      response->message = "no active mission profile to cancel";
-      return;
-    }
-    RequestActiveMissionCancel("mission profile cancellation requested");
-    response->success = true;
-    response->message = "mission profile cancellation requested";
+  robot_tasks::MissionPreflightResult ValidateStationMissionForQueue(
+      const robot_tasks::MissionProfile &profile, const robot_tasks::StationCatalog &catalog,
+      const std::string &pickup_station, const std::string &dropoff_station) const
+  {
+    const robot_navigation::ZoneCatalog zone_catalog(preflight_zones_file_);
+    return robot_tasks::ValidateStationTransportPreflight(
+        profile, catalog, pickup_station, dropoff_station, zone_catalog, MakePreflightConfig(),
+        TryComputeNav2PathDistance(profile));
   }
 
   template <typename ResponseT>
-  void GetMissionRecoveryState(const std::shared_ptr<ResponseT>& response) const {
-    response->success = true;
-    response->message = "mission recovery state";
-    response->enabled = failure_recovery_enabled_;
-    response->policy = failure_recovery_policy_;
-    response->retry_limit = std::max(0, failure_retry_limit_);
-    response->retry_count = current_failure_retry_count_;
-    response->last_failed_mission_id = last_failed_mission_id_;
-    response->last_failure_message = last_failure_message_;
-    response->last_recovery_action = last_recovery_action_;
+  std::optional<robot_tasks::StationCatalog>
+  LoadStations(const std::shared_ptr<ResponseT> &response)
+  {
+    const auto catalog = robot_tasks::LoadStationCatalog(station_file_);
+    if (!catalog.has_value())
+    {
+      if (response != nullptr)
+      {
+        response->success = false;
+        response->message = "failed to load station catalog: " + station_file_;
+      }
+      return std::nullopt;
+    }
+    return catalog;
   }
 
   template <typename RequestT, typename ResponseT>
-  void ListMissionEvents(
-      const std::shared_ptr<RequestT>& request,
-      const std::shared_ptr<ResponseT>& response) const {
-    const auto limit = robot_tasks::NormalizeEventLimit(request->limit, 20U, 200U);
-    const auto events = robot_tasks::SelectRecentMissionEvents(
-        mission_events_, limit, request->state_filter, request->mission_id_filter);
-    for (const auto& event : events) {
-      response->stamp.push_back(event.stamp);
-      response->mission_ids.push_back(event.mission_id);
-      response->states.push_back(event.state);
-      response->previous_states.push_back(event.previous_state);
-      response->messages.push_back(event.message);
-      response->recoverable.push_back(event.recoverable);
-    }
-    response->success = true;
-    response->message = "loaded " + std::to_string(events.size()) + " mission event(s)";
-  }
-
-  void ResetMissionRecoveryState(
-      const std::shared_ptr<std_srvs::srv::Trigger::Response>& response) {
-    const auto* transport = FindActiveStationTransport();
-    if (transport != nullptr &&
-        transport->state.phase ==
-            robot_tasks::StationTransportPhase::kNeedsOperator) {
+  std::optional<robot_tasks::MissionProfile>
+  CreateStationTransportOrderProfile(const RequestT &request,
+                                     const std::shared_ptr<ResponseT> &response)
+  {
+    const auto catalog = robot_tasks::LoadStationCatalog(station_file_);
+    if (!catalog.has_value())
+    {
       response->success = false;
-      response->message =
-          "clear the physical payload with /facility/set_payload_loaded before resetting recovery";
+      response->message = "failed to load station catalog: " + station_file_;
+      return std::nullopt;
+    }
+
+    std::string message;
+    const auto stations = robot_tasks::ResolveStationPair(*catalog, request.pickup_station,
+                                                          request.dropoff_station, &message);
+    if (!stations.has_value())
+    {
+      response->success = false;
+      response->message = message;
+      return std::nullopt;
+    }
+
+    const auto sanitized_order_id = SanitizeId(request.order_id);
+    std::string mission_id;
+    if (sanitized_order_id.empty())
+    {
+      mission_id = "station_order_" + std::to_string(next_station_order_sequence_++);
+    }
+    else
+    {
+      mission_id = "station_order_" + sanitized_order_id;
+    }
+    auto profile = robot_tasks::BuildTwoWaypointProfile(
+        mission_id, stations->pickup.frame_id, stations->pickup.x, stations->pickup.y,
+        stations->pickup.yaw, stations->dropoff.x, stations->dropoff.y, stations->dropoff.yaw);
+
+    if (!robot_tasks::ValidateMissionProfile(profile, &message))
+    {
+      response->success = false;
+      response->mission_id = profile.mission_id;
+      response->message = "invalid station transport mission: " + message;
+      return std::nullopt;
+    }
+    return profile;
+  }
+
+  template <typename RequestT, typename ResponseT>
+  std::optional<robot_tasks::MissionProfile>
+  CreateStationEstimateProfile(const RequestT &request, const std::shared_ptr<ResponseT> &response)
+  {
+    const auto catalog = robot_tasks::LoadStationCatalog(station_file_);
+    if (!catalog.has_value())
+    {
+      response->success = false;
+      response->message = "failed to load station catalog: " + station_file_;
+      return std::nullopt;
+    }
+
+    std::string message;
+    const auto stations = robot_tasks::ResolveStationPair(*catalog, request.pickup_station,
+                                                          request.dropoff_station, &message);
+    if (!stations.has_value())
+    {
+      response->success = false;
+      response->message = message;
+      return std::nullopt;
+    }
+
+    return robot_tasks::BuildTwoWaypointProfile(
+        "estimate_" + SanitizeId(request.pickup_station) + "_to_" +
+            SanitizeId(request.dropoff_station),
+        stations->pickup.frame_id, stations->pickup.x, stations->pickup.y, stations->pickup.yaw,
+        stations->dropoff.x, stations->dropoff.y, stations->dropoff.yaw);
+  }
+
+  template <typename RequestT>
+  std::optional<std::vector<robot_tasks::StationSequenceLeg>>
+  BuildStationSequenceProfiles(const RequestT &request, const robot_tasks::StationCatalog &catalog,
+                               std::string *message)
+  {
+    const auto order_id = SanitizeId(request.order_id);
+    const auto base_id =
+        order_id.empty()
+            ? "station_sequence_" + std::to_string(next_station_sequence_order_sequence_++)
+            : "station_sequence_" + order_id;
+    return robot_tasks::BuildStationSequenceProfiles(catalog, request.station_ids, base_id,
+                                                     message);
+  }
+
+  template <typename RequestT>
+  std::optional<robot_tasks::MissionProfile>
+  BuildStationSequenceEstimateProfile(const RequestT &request,
+                                      const robot_tasks::StationCatalog &catalog,
+                                      std::string *message) const
+  {
+    return robot_tasks::BuildStationSequenceEstimateProfile(catalog, request.station_ids, message);
+  }
+
+  template <typename RequestT, typename ResponseT>
+  std::optional<robot_tasks::MissionProfile>
+  CreateTransportOrderProfile(const RequestT &request, const std::shared_ptr<ResponseT> &response)
+  {
+    if (!std::isfinite(request.pickup_x) || !std::isfinite(request.pickup_y) ||
+        !std::isfinite(request.pickup_yaw) || !std::isfinite(request.dropoff_x) ||
+        !std::isfinite(request.dropoff_y) || !std::isfinite(request.dropoff_yaw))
+    {
+      response->success = false;
+      response->message = "transport order contains non-finite waypoint values";
+      return std::nullopt;
+    }
+
+    robot_tasks::MissionProfile profile;
+    const auto sanitized_order_id = SanitizeId(request.order_id);
+    if (sanitized_order_id.empty())
+    {
+      profile.mission_id = "transport_order_" + std::to_string(next_transport_order_sequence_++);
+    }
+    else
+    {
+      profile.mission_id = "transport_order_" + sanitized_order_id;
+    }
+    profile = robot_tasks::BuildTwoWaypointProfile(
+        profile.mission_id, request.frame_id.empty() ? "map" : request.frame_id, request.pickup_x,
+        request.pickup_y, request.pickup_yaw, request.dropoff_x, request.dropoff_y,
+        request.dropoff_yaw);
+
+    std::string message;
+    if (!robot_tasks::ValidateMissionProfile(profile, &message))
+    {
+      response->success = false;
+      response->mission_id = profile.mission_id;
+      response->message = "invalid transport order mission: " + message;
+      return std::nullopt;
+    }
+    return profile;
+  }
+
+  bool MissionIdActiveOrQueued(const std::string &mission_id) const
+  {
+    const auto transport = station_transport_executions_.find(mission_id);
+    if (transport != station_transport_executions_.end() &&
+        !robot_tasks::IsStationTransportTerminal(transport->second.state.phase))
+    {
+      return true;
+    }
+    if (RunnerBusy() && ActiveMissionId() == mission_id)
+    {
+      return true;
+    }
+    return robot_tasks::MissionIdQueued(mission_queue_, mission_id);
+  }
+
+  std::unordered_set<std::string> ActiveOrQueuedMissionIds() const
+  {
+    std::unordered_set<std::string> mission_ids;
+    if (RunnerBusy() && !ActiveMissionId().empty())
+    {
+      mission_ids.insert(ActiveMissionId());
+    }
+    for (const auto &mission : mission_queue_)
+    {
+      mission_ids.insert(mission.profile.mission_id);
+    }
+    for (const auto &item : station_transport_executions_)
+    {
+      if (!robot_tasks::IsStationTransportTerminal(item.second.state.phase))
+      {
+        mission_ids.insert(item.first);
+      }
+    }
+    return mission_ids;
+  }
+
+  static std::string RouteLockId(const std::string &from, const std::string &to)
+  {
+    return robot_tasks::RouteLockId(from, to);
+  }
+
+  std::vector<std::string> BuildRouteLockIds(const std::vector<std::string> &station_path) const
+  {
+    return robot_tasks::BuildRouteLockIds(station_path, traffic_intersection_locks_enabled_);
+  }
+
+  bool ReserveRouteLocksForMission(const std::string &mission_id,
+                                   const std::vector<std::string> &route_lock_ids,
+                                   std::string *message)
+  {
+    return robot_tasks::ReserveRouteLocksForMission(route_locks_, route_locks_by_mission_,
+                                                    mission_id, route_lock_ids, message);
+  }
+
+  void ReleaseRouteLocksForMission(const std::string &mission_id)
+  {
+    robot_tasks::ReleaseRouteLocksForMission(route_locks_, route_locks_by_mission_, mission_id);
+  }
+
+  void SortMissionQueue()
+  {
+    robot_tasks::SortMissionQueue(mission_queue_);
+  }
+
+  void ApplyQueuedMissionStartPolicy(const bool start_if_idle, const bool preempt_current,
+                                     const std::string &active_cancel_message)
+  {
+    robot_tasks::QueuedMissionStartRequest request;
+    request.start_if_idle = start_if_idle;
+    request.preempt_current = preempt_current;
+    request.mission_active = RunnerBusy();
+    robot_tasks::QueuedMissionStartBehaviorTreeInput input;
+    input.request = request;
+    const auto start_result = robot_tasks::TickQueuedMissionStartBehaviorTree(input);
+    const auto &decision = start_result.decision;
+    if (decision.run_queue)
+    {
+      queue_running_ = true;
+    }
+    if (decision.request_queue_start)
+    {
+      queue_start_requested_ = true;
+    }
+    if (decision.cancel_active)
+    {
+      RequestActiveMissionCancel(active_cancel_message);
+    }
+  }
+
+  robot_tasks::MissionQueueAdmissionDecision
+  AdmitQueuedMissions(const std::vector<QueuedMission> &missions, const bool start_if_idle,
+                      const bool preempt_current, const std::string &active_cancel_message,
+                      const std::string &response_message, const bool set_state_when_idle = true)
+  {
+    for (const auto &mission : missions)
+    {
+      mission_queue_.push_back(mission);
+    }
+    SortMissionQueue();
+    ApplyQueuedMissionStartPolicy(start_if_idle, preempt_current, active_cancel_message);
+
+    robot_tasks::MissionQueueAdmissionRequest request;
+    request.mission_active = RunnerBusy();
+    request.queue_size = mission_queue_.size();
+    request.message = response_message;
+    request.set_state_when_idle = set_state_when_idle;
+    return robot_tasks::PlanMissionQueueAdmission(request);
+  }
+
+  robot_tasks::MissionQueueAdmissionDecision
+  AdmitQueuedMission(const QueuedMission &mission, const bool start_if_idle,
+                     const bool preempt_current, const std::string &active_cancel_message,
+                     const std::string &response_message, const bool set_state_when_idle = true)
+  {
+    return AdmitQueuedMissions(std::vector<QueuedMission>{mission}, start_if_idle, preempt_current,
+                               active_cancel_message, response_message, set_state_when_idle);
+  }
+
+  void ApplyMissionQueueAdmissionState(const robot_tasks::MissionQueueAdmissionDecision &decision)
+  {
+    if (decision.set_state)
+    {
+      SetState(decision.state, decision.state_message, decision.state_recoverable);
+    }
+  }
+
+  void StartNextQueuedMission(const std::shared_ptr<std_srvs::srv::Trigger::Response> &response)
+  {
+    robot_tasks::MissionQueueBehaviorTreeInput input;
+    input.queue = mission_queue_;
+    input.paused_order_ids = paused_workflow_orders_;
+    const auto queue_dispatch = robot_tasks::TickMissionQueueBehaviorTree(input);
+    const auto &dispatch = queue_dispatch.dispatch;
+
+    if (dispatch.queue_empty)
+    {
+      queue_running_ = false;
+      if (response != nullptr)
+      {
+        response->success = false;
+        response->message = "mission queue is empty";
+      }
       return;
     }
-    current_failure_retry_count_ = 0;
-    active_recovery_mission_id_.clear();
-    last_failed_mission_id_.clear();
-    last_failure_message_.clear();
-    last_recovery_action_.clear();
-    if (current_state_ == "NEEDS_OPERATOR") {
-      SetState("READY", "mission recovery state reset", true);
-    }
-    response->success = true;
-    response->message = "mission recovery state reset";
-  }
-
-  void MarkResourceOccupiedForMission(const std::string& mission_id) {
-    robot_tasks::MarkResourceOccupiedForMission(
-        facility_reservations_, facility_resource_by_mission_, mission_id);
-  }
-
-  void ReleaseResourceForMission(const std::string& mission_id) {
-    robot_tasks::ReleaseResourceForMission(
-        facility_reservations_, facility_resource_by_mission_, mission_id);
-  }
-
-  void ReleaseAllResourcesForMission(const std::string& mission_id) {
-    robot_tasks::TickMissionResourceCleanupBehaviorTree(
-        robot_tasks::MissionResourceCleanupBehaviorTreeInput{
-            facility_reservations_, facility_resource_by_mission_, route_locks_,
-            route_locks_by_mission_, mission_id});
-  }
-
-  void CompleteDockingMission(const std::string& mission_id) {
-    const auto transition = robot_tasks::CompleteDockingSubflow(
-        dock_states_, dock_by_mission_, facility_reservations_, facility_resource_by_mission_,
-        mission_id);
-    if (!transition.changed) {
+    if (dispatch.all_paused)
+    {
+      queue_start_requested_ = false;
+      if (response != nullptr)
+      {
+        response->success = false;
+        response->message = "all queued workflow missions are paused";
+      }
+      SetState("WORKFLOW_PAUSED", "all queued workflow missions are paused", true);
       return;
     }
-    RecordMissionEventFor(
-        mission_id, transition.event_state, transition.previous_state,
-        transition.event_message, transition.event_recoverable);
+    if (!queue_dispatch.success || !dispatch.mission.has_value())
+    {
+      if (response != nullptr)
+      {
+        response->success = false;
+        response->message =
+            dispatch.message.empty() ? "failed to dispatch queued mission" : dispatch.message;
+      }
+      return;
+    }
+
+    const auto transport = station_transport_executions_.find(dispatch.mission->profile.mission_id);
+    if (transport != station_transport_executions_.end() &&
+        !robot_tasks::IsStationTransportTerminal(transport->second.state.phase))
+    {
+      if (payload_loaded_)
+      {
+        queue_running_ = true;
+        queue_start_requested_ = false;
+        if (response != nullptr)
+        {
+          response->success = false;
+          response->message = "station transport pickup requires an empty robot payload";
+        }
+        SetState("QUEUED", "station transport waiting for the robot payload to be emptied", true);
+        return;
+      }
+
+      // 真正开始执行时才占用路径锁；锁被占用时任务保持排队，稍后重试。
+      std::string route_lock_message;
+      if (!ReserveRouteLocksForMission(transport->first, transport->second.route_lock_ids,
+                                       &route_lock_message))
+      {
+        RequeueMissionAfterDispatchFailure(dispatch, "route resource locked: " + route_lock_message,
+                                           response);
+        return;
+      }
+
+      const auto previous_mission_file = mission_file_;
+      mission_queue_ = dispatch.remaining_queue;
+      profile_ = transport->second.pickup_profile;
+      mission_file_ = dispatch.mission->mission_file;
+      active_station_transport_id_ = transport->first;
+      std::string dispatch_message;
+      const bool sent = DispatchStationTransportLeg(
+          transport->first, robot_tasks::StationTransportLeg::kPickup, &dispatch_message);
+      if (!sent)
+      {
+        active_station_transport_id_.clear();
+        mission_file_ = previous_mission_file;
+        RequeueMissionAfterDispatchFailure(dispatch, dispatch_message, response);
+        return;
+      }
+      if (response != nullptr)
+      {
+        response->success = sent;
+        response->message = dispatch_message;
+      }
+      return;
+    }
+
+    mission_queue_ = dispatch.remaining_queue;
+    profile_ = dispatch.mission->profile;
+    mission_file_ = dispatch.mission->mission_file;
+    if (!DispatchMission(response, "queued mission profile sent"))
+    {
+      RequeueMissionAfterDispatchFailure(dispatch, last_message_, response);
+    }
   }
 
-  bool HandleDockingContactFailure(const std::string& mission_id) {
-    const auto transition = robot_tasks::StageDockingContactRetry(
-        dock_states_, dock_by_mission_, facility_reservations_, facility_resource_by_mission_,
-        mission_id);
-    if (!transition.changed) {
+  // 派发失败（导航 action server 未就绪、路径锁被占等）时把任务放回队列，
+  // 并恢复队列启动请求，避免任务静默丢失 + 后续任务永不启动。
+  void RequeueMissionAfterDispatchFailure(
+      const robot_tasks::MissionQueueDispatchResult &dispatch, const std::string &reason,
+      const std::shared_ptr<std_srvs::srv::Trigger::Response> &response)
+  {
+    if (dispatch.mission.has_value())
+    {
+      mission_queue_.push_back(*dispatch.mission);
+      SortMissionQueue();
+    }
+    queue_start_requested_ = true;
+    queue_running_ = true;
+    RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 2000,
+                         "mission dispatch deferred, will retry: %s", reason.c_str());
+    SetState("QUEUED", "dispatch deferred: " + reason, true);
+    if (response != nullptr)
+    {
+      response->success = false;
+      response->message = "dispatch deferred: " + reason;
+    }
+  }
+
+  std::optional<robot_tasks::MissionProfile> LoadDockProfile(std::string *message) const
+  {
+    const auto profile = robot_tasks::LoadMissionProfile(dock_mission_file_);
+    if (!profile.has_value())
+    {
+      if (message != nullptr)
+      {
+        *message = "failed to load dock mission profile: " + dock_mission_file_;
+      }
+      return std::nullopt;
+    }
+    if (message != nullptr)
+    {
+      *message = "loaded dock mission " + profile->mission_id;
+    }
+    return profile;
+  }
+
+  bool DockAlreadyRequestedOrRunning(const std::string &dock_mission_id) const
+  {
+    if (RunnerBusy() && ActiveMissionId() == dock_mission_id)
+    {
+      return true;
+    }
+    return std::any_of(mission_queue_.begin(), mission_queue_.end(),
+                       [&](const QueuedMission &mission)
+                       {
+                         return mission.profile.mission_id == dock_mission_id;
+                       });
+  }
+
+  void QueueDockMission(const robot_tasks::MissionProfile &dock_profile, const std::string &reason)
+  {
+    mission_queue_.push_back(
+        QueuedMission{dock_profile, dock_mission_file_, dock_priority_, next_queue_sequence_++});
+    SortMissionQueue();
+    queue_running_ = true;
+    queue_start_requested_ = true;
+    SetState("QUEUED", reason + ": return to dock queued", true);
+  }
+
+  void RequestDockReturn(const std::string &reason,
+                         const std::shared_ptr<std_srvs::srv::Trigger::Response> &response)
+  {
+    std::string message;
+    const auto dock_profile = LoadDockProfile(&message);
+    robot_tasks::DockReturnRequest request;
+    request.dock_profile_available = dock_profile.has_value();
+    request.load_error_message = message;
+    request.dock_already_requested_or_running =
+        dock_profile.has_value() && DockAlreadyRequestedOrRunning(dock_profile->mission_id);
+    request.mission_active = RunnerBusy();
+    const auto decision = robot_tasks::PlanDockReturn(request);
+
+    if (decision.set_error_state)
+    {
+      SetState("ERROR", decision.error_message, false);
+      if (response != nullptr)
+      {
+        response->success = decision.response_success;
+        response->message = decision.response_message;
+      }
+      return;
+    }
+    if (decision.branch == "already_requested")
+    {
+      if (response != nullptr)
+      {
+        response->success = decision.response_success;
+        response->message = decision.response_message;
+      }
+      return;
+    }
+
+    if (decision.queue_dock_mission)
+    {
+      QueueDockMission(*dock_profile, reason);
+      if (decision.cancel_active_mission)
+      {
+        RequestActiveMissionCancel(reason + ": canceling active mission before docking");
+      }
+      if (response != nullptr)
+      {
+        response->success = decision.response_success;
+        response->message = decision.response_message;
+      }
+      return;
+    }
+
+    if (decision.dispatch_dock_mission)
+    {
+      profile_ = *dock_profile;
+      mission_file_ = dock_mission_file_;
+      queue_running_ = false;
+      queue_start_requested_ = false;
+      DispatchMission(response, "return to dock mission sent");
+    }
+  }
+
+  void HandleChassisState(const robot_interfaces_core::msg::ChassisState &state)
+  {
+    current_battery_voltage_ = state.battery_voltage;
+    robot_tasks::LowBatteryDockRequest request;
+    request.enabled = return_to_dock_on_low_battery_;
+    request.battery_voltage = state.battery_voltage;
+    request.threshold_voltage = dock_low_battery_voltage_;
+    request.request_already_sent = low_battery_dock_request_sent_;
+    const auto decision = robot_tasks::PlanLowBatteryDock(request);
+    low_battery_dock_request_sent_ = decision.low_battery_request_sent;
+    if (decision.request_dock_return)
+    {
+      RequestDockReturn(decision.reason, nullptr);
+    }
+  }
+
+  bool MatchesActiveStationTransportContext(const StationTransportDispatchContext &context) const
+  {
+    if (context.mission_id.empty() || context.mission_id != active_station_transport_id_)
+    {
       return false;
     }
-    RecordMissionEventFor(
-        mission_id, transition.event_state, transition.previous_state,
-        transition.event_message, transition.event_recoverable);
+    const auto it = station_transport_executions_.find(context.mission_id);
+    return it != station_transport_executions_.end() &&
+           it->second.state.active_leg == context.leg &&
+           it->second.state.dispatch_token == context.dispatch_token;
+  }
+
+  void ApplyStationTransportPostActions(const bool mission_succeeded)
+  {
+    robot_tasks::MissionResultWorkflowDecision result;
+    result.mission_succeeded = mission_succeeded;
+    ApplyMissionResultPostActions(result, false, LoadDockProfile(nullptr));
+  }
+
+  void FinishStationTransportTerminal(const std::string &mission_id, const std::string &state,
+                                      const std::string &message, const bool mission_succeeded)
+  {
+    active_station_transport_id_.clear();
+    cancellation_requested_ = false;
+    paused_ = false;
+    current_goal_handle_.reset();
+    mission_active_ = false;
+    SetState(state, message, true);
+    station_transport_executions_.erase(mission_id);
+    ApplyStationTransportPostActions(mission_succeeded);
+  }
+
+  void CompleteStationTransportSuccess(const std::string &mission_id, const std::string &message)
+  {
+    ReleaseAllResourcesForMission(mission_id);
+    FinishStationTransportTerminal(mission_id, "FINISHED", message, true);
+  }
+
+  void HandleStationTransportNavigationResult(const StationTransportDispatchContext &context,
+                                              const bool succeeded, const bool canceled,
+                                              const std::string &result_message)
+  {
+    if (!MatchesActiveStationTransportContext(context))
+    {
+      RCLCPP_WARN(get_logger(), "ignoring stale station transport result for %s leg %s token %llu",
+                  context.mission_id.c_str(), robot_tasks::StationTransportLegName(context.leg),
+                  static_cast<unsigned long long>(context.dispatch_token));
+      return;
+    }
+
+    auto it = station_transport_executions_.find(context.mission_id);
+    const auto transition = robot_tasks::PlanStationTransportNavigationResult(
+        it->second.state, context.leg, context.dispatch_token, succeeded, canceled);
+    if (!transition.accepted)
+    {
+      RCLCPP_WARN(get_logger(), "station transport result rejected: %s",
+                  transition.message.c_str());
+      return;
+    }
+
+    it->second.state = transition.next_state;
+    mission_active_ = false;
+    paused_ = false;
+    current_goal_handle_.reset();
+    cancellation_requested_ = false;
+
+    const std::string message = result_message.empty() ? transition.message : result_message;
+    if (transition.release_resources)
+    {
+      ReleaseAllResourcesForMission(context.mission_id);
+    }
+
+    switch (transition.next_state.phase)
+    {
+    case robot_tasks::StationTransportPhase::kWaitLoad:
+      SetState("WAIT_LOAD",
+               "arrived at pickup station " + transition.next_state.pickup_station_id +
+                   "; waiting for load confirmation",
+               true);
+      return;
+    case robot_tasks::StationTransportPhase::kWaitUnload:
+      SetState("WAIT_UNLOAD",
+               "arrived at dropoff station " + transition.next_state.dropoff_station_id +
+                   "; waiting for unload confirmation",
+               true);
+      return;
+    case robot_tasks::StationTransportPhase::kNeedsOperator:
+      SetState("NEEDS_OPERATOR", message, false);
+      return;
+    case robot_tasks::StationTransportPhase::kFailed:
+      FinishStationTransportTerminal(context.mission_id, "FAILED", message, false);
+      return;
+    case robot_tasks::StationTransportPhase::kCanceled:
+      FinishStationTransportTerminal(context.mission_id, "CANCELED", message, false);
+      return;
+    default:
+      SetState("ERROR", "unexpected station transport navigation result", false);
+      return;
+    }
+  }
+
+  void SendStationTransportGoal(const NavigateSequence::Goal &goal,
+                                const StationTransportDispatchContext &context)
+  {
+    auto options = rclcpp_action::Client<NavigateSequence>::SendGoalOptions();
+    options.goal_response_callback =
+        [this, context](GoalHandleNavigateSequence::SharedPtr goal_handle)
+    {
+      if (!MatchesActiveStationTransportContext(context))
+      {
+        if (goal_handle)
+        {
+          action_client_->async_cancel_goal(goal_handle);
+        }
+        return;
+      }
+      if (!goal_handle)
+      {
+        HandleStationTransportNavigationResult(context, false, cancellation_requested_,
+                                               "navigate sequence rejected station transport leg");
+        return;
+      }
+      current_goal_handle_ = goal_handle;
+      if (cancellation_requested_)
+      {
+        action_client_->async_cancel_goal(goal_handle);
+        return;
+      }
+      const auto *transport = FindActiveStationTransport();
+      SetState(transport == nullptr
+                   ? "ERROR"
+                   : robot_tasks::StationTransportPhaseName(transport->state.phase),
+               std::string("station transport ") +
+                   robot_tasks::StationTransportLegName(context.leg) + " navigation accepted",
+               true);
+    };
+    options.result_callback =
+        [this, context](const GoalHandleNavigateSequence::WrappedResult &result)
+    {
+      if (!MatchesActiveStationTransportContext(context))
+      {
+        return;
+      }
+      const bool succeeded = result.code == rclcpp_action::ResultCode::SUCCEEDED && result.result &&
+                             result.result->success;
+      const bool canceled =
+          result.code == rclcpp_action::ResultCode::CANCELED || cancellation_requested_;
+      HandleStationTransportNavigationResult(context, succeeded, canceled,
+                                             result.result ? result.result->message : "");
+    };
+    options.feedback_callback =
+        [this, context](GoalHandleNavigateSequence::SharedPtr,
+                        const std::shared_ptr<const NavigateSequence::Feedback> feedback)
+    {
+      if (!MatchesActiveStationTransportContext(context))
+      {
+        return;
+      }
+      current_goal_index_ = feedback->current_goal_index;
+      if (feedback->state == "paused")
+      {
+        paused_ = true;
+        SetState("PAUSED", feedback->message, true);
+        return;
+      }
+      const auto *transport = FindActiveStationTransport();
+      if (transport != nullptr && !paused_)
+      {
+        SetState(robot_tasks::StationTransportPhaseName(transport->state.phase),
+                 feedback->state + ": " + feedback->message, true);
+      }
+    };
+
+    mission_active_ = true;
+    autostart_sent_ = true;
+    action_client_->async_send_goal(goal, options);
+  }
+
+  bool DispatchStationTransportLeg(const std::string &mission_id,
+                                   const robot_tasks::StationTransportLeg leg, std::string *message)
+  {
+    const auto it = station_transport_executions_.find(mission_id);
+    if (it == station_transport_executions_.end())
+    {
+      if (message != nullptr)
+      {
+        *message = "station transport execution not found: " + mission_id;
+      }
+      return false;
+    }
+
+    const std::uint64_t dispatch_token = it->second.state.dispatch_token + 1U;
+    const auto transition =
+        robot_tasks::PlanStationTransportDispatch(it->second.state, leg, dispatch_token);
+    if (!transition.accepted)
+    {
+      if (message != nullptr)
+      {
+        *message = transition.message;
+      }
+      return false;
+    }
+
+    it->second.state = transition.next_state;
+    active_station_transport_id_ = mission_id;
+    profile_ = leg == robot_tasks::StationTransportLeg::kPickup ? it->second.pickup_profile
+                                                                : it->second.dropoff_profile;
+    paused_ = false;
+    cancellation_requested_ = false;
+    current_goal_handle_.reset();
+
+    const StationTransportDispatchContext context{mission_id, leg, dispatch_token};
+    SetState(robot_tasks::StationTransportPhaseName(it->second.state.phase), transition.message,
+             true);
+
+    if (!action_client_->wait_for_action_server(std::chrono::milliseconds(server_timeout_ms_)))
+    {
+      HandleStationTransportNavigationResult(context, false, false,
+                                             "navigate sequence action server unavailable");
+      if (message != nullptr)
+      {
+        *message = "navigate sequence action server unavailable";
+      }
+      return false;
+    }
+
+    NavigateSequence::Goal goal;
+    goal.loop = false;
+    for (const auto &waypoint : profile_->waypoints)
+    {
+      goal.goals.push_back(PoseStampedFromWaypoint(waypoint, profile_->frame_id, now()));
+    }
+    SendStationTransportGoal(goal, context);
+    if (message != nullptr)
+    {
+      *message = transition.message;
+    }
     return true;
   }
 
-  void MarkDockingMissionTerminal(
-      const std::string& mission_id, const std::string& state, const std::string& message) {
-    const auto transition = robot_tasks::MarkDockingSubflowTerminal(
-        dock_states_, dock_by_mission_, mission_id, state, message);
-    if (!transition.changed) {
-      return;
-    }
-    RecordMissionEventFor(
-        mission_id, transition.event_state, transition.previous_state,
-        transition.event_message, transition.event_recoverable);
-  }
-
-  void HandleMissionFailure(const std::string& failure_message, const bool completed_dock) {
-    const std::string mission_id = profile_.has_value() ? profile_->mission_id : "";
-    last_failed_mission_id_ = mission_id;
-    last_failure_message_ = failure_message;
-
-    robot_tasks::MissionRecoveryConfig config;
-    config.enabled = failure_recovery_enabled_;
-    config.policy = failure_recovery_policy_;
-    config.retry_limit = std::max(0, failure_retry_limit_);
-
-    robot_tasks::MissionRecoveryBehaviorTreeInput input;
-    input.config = config;
-    input.retry_count = current_failure_retry_count_;
-    input.is_dock_mission = completed_dock;
-    input.mission_id = mission_id;
-    input.failure_message = failure_message;
-    input.mission_file = mission_file_;
-    input.recovery_priority = failure_recovery_priority_;
-    input.next_queue_sequence = next_queue_sequence_;
-    if (profile_.has_value()) {
-      input.active_profile = *profile_;
-    }
-
-    const auto recovery = robot_tasks::TickMissionRecoveryBehaviorTree(input);
-    current_failure_retry_count_ = recovery.retry_count;
-    next_queue_sequence_ = recovery.next_queue_sequence;
-    last_recovery_action_ = recovery.decision.action;
-
-    if (recovery.retry_mission.has_value()) {
-      mission_queue_.push_back(*recovery.retry_mission);
-      SortMissionQueue();
-      queue_running_ = recovery.queue_running;
-      queue_start_requested_ = recovery.queue_start_requested;
-      SetState(recovery.state, recovery.state_message, recovery.recoverable);
-      return;
-    }
-    if (recovery.request_dock_return) {
-      SetState(recovery.state, recovery.state_message, recovery.recoverable);
-      RequestDockReturn("mission failure recovery for " + mission_id, nullptr);
-      return;
-    }
-    if (recovery.stop_queue) {
-      queue_running_ = false;
-      queue_start_requested_ = false;
-      SetState(recovery.state, recovery.state_message, recovery.recoverable);
-      return;
-    }
-    SetState(recovery.state, recovery.state_message, recovery.recoverable);
-  }
-
-  void RequestActiveMissionCancel(const std::string& message) {
-    auto* transport = FindActiveStationTransport();
-    if (transport != nullptr && !mission_active_) {
-      const std::string mission_id = transport->state.mission_id;
-      const auto transition =
-          robot_tasks::PlanStationTransportCancel(transport->state);
-      if (!transition.accepted) {
-        SetState("ERROR", transition.message, false);
-        return;
-      }
-      transport->state = transition.next_state;
-      if (transition.release_resources) {
-        ReleaseAllResourcesForMission(mission_id);
-        FinishStationTransportTerminal(
-            mission_id, "CANCELED", transition.message, false);
-      } else {
-        SetState("NEEDS_OPERATOR", transition.message, false);
-      }
-      return;
-    }
-
-    cancellation_requested_ = true;
+  bool DispatchMission(const std::shared_ptr<std_srvs::srv::Trigger::Response> &response,
+                       const std::string &accepted_message)
+  {
     paused_ = false;
-    SetState("CANCELING", message, true);
-    if (current_goal_handle_) {
-      action_client_->async_cancel_goal(current_goal_handle_);
+    cancellation_requested_ = false;
+    current_goal_handle_.reset();
+    if (!profile_.has_value())
+    {
+      LoadProfile(nullptr);
     }
-    SendControlRequest<std_srvs::srv::Trigger>(cancel_client_, cancel_service_name_);
-  }
-
-  template <typename ServiceT>
-  void SendControlRequest(const typename rclcpp::Client<ServiceT>::SharedPtr& client,
-                          const std::string& service_name) {
-    if (!client->service_is_ready()) {
-      RCLCPP_WARN(get_logger(), "control service %s is not ready", service_name.c_str());
-      return;
-    }
-    client->async_send_request(std::make_shared<typename ServiceT::Request>());
-  }
-
-  void Tick() {
-    robot_tasks::MissionRuntimeBehaviorTreeInput input;
-    input.tick.autostart = autostart_;
-    input.tick.autostart_sent = autostart_sent_;
-    input.tick.mission_active = RunnerBusy();
-    input.tick.queue_start_requested = queue_start_requested_;
-    const auto runtime_tick = robot_tasks::TickMissionRuntimeBehaviorTree(input);
-    if (!runtime_tick.success) {
-      RCLCPP_WARN_THROTTLE(
-          get_logger(), *get_clock(), 5000, "mission runtime behavior tree failed");
-    }
-    if (runtime_tick.success && runtime_tick.decision.start_default_mission) {
-      StartMission(nullptr);
-    }
-    if (runtime_tick.success && runtime_tick.decision.start_queued_mission &&
-        !RunnerBusy()) {
-      if (runtime_tick.decision.clear_queue_start_request) {
-        queue_start_requested_ = false;
+    if (!profile_.has_value())
+    {
+      if (response != nullptr)
+      {
+        response->success = false;
+        response->message = last_message_;
       }
-      StartNextQueuedMission(nullptr);
+      return false;
     }
-    PublishState();
-    PublishPayloadState();
-    PublishLocalizationHealth();
-    PublishSafetyState();
-    ExpireStationConfirmations();
-  }
+    if (active_recovery_mission_id_ != profile_->mission_id)
+    {
+      active_recovery_mission_id_ = profile_->mission_id;
+      current_failure_retry_count_ = 0;
+    }
+    if (!action_client_->wait_for_action_server(std::chrono::milliseconds(server_timeout_ms_)))
+    {
+      SetState("ERROR", "navigate sequence action server unavailable", true);
+      if (response != nullptr)
+      {
+        response->success = false;
+        response->message = last_message_;
+      }
+      return false;
+    }
 
-  void SetState(const std::string& state, const std::string& message, const bool recoverable) {
-    previous_state_ = current_state_;
-    current_state_ = state;
-    last_message_ = message;
-    recoverable_ = recoverable;
-    RecordMissionEvent();
-    PublishState();
+    NavigateSequence::Goal goal;
+    goal.loop = profile_->loop;
+    for (const auto &waypoint : profile_->waypoints)
+    {
+      geometry_msgs::msg::PoseStamped pose;
+      pose.header.stamp = now();
+      pose.header.frame_id = profile_->frame_id;
+      pose.pose.position.x = waypoint.x;
+      pose.pose.position.y = waypoint.y;
+      pose.pose.orientation = QuaternionFromYaw(waypoint.yaw);
+      goal.goals.push_back(pose);
+    }
+    SendMissionGoal(goal, response, accepted_message);
+    return true;
   }
-
-  void RecordMissionEventFor(const std::string& mission_id, const std::string& state,
-                             const std::string& previous_state, const std::string& message,
-                             const bool recoverable) {
-    robot_tasks::AppendMissionEvent(
-        mission_events_,
-        robot_tasks::MakeMissionEvent(
-            std::to_string(now().seconds()), mission_id, state, previous_state, message,
-            recoverable),
-        500U);
-  }
-
-  void RecordMissionEvent() {
-    robot_tasks::AppendMissionEvent(
-        mission_events_,
-        robot_tasks::MakeMissionEvent(
-            std::to_string(now().seconds()),
-            profile_.has_value() ? profile_->mission_id : "", current_state_, previous_state_,
-            last_message_, recoverable_),
-        500U);
-  }
-
-  void PublishState() {
-    robot_interfaces_core::msg::RobotState state;
-    state.header.stamp = now();
-    state.state = current_state_;
-    state.previous_state = previous_state_;
-    state.active_goal_id = profile_.has_value() ? profile_->mission_id : "";
-    state.message = last_message_;
-    state.recoverable = recoverable_;
-    state_publisher_->publish(state);
-  }
-
-  void PublishPayloadState() {
-    robot_interfaces_facility::msg::PayloadState state;
-    state.header.stamp = now();
-    state.loaded = payload_loaded_;
-    state.payload_id = payload_id_;
-    state.weight_kg = payload_weight_kg_;
-    state.capacity_kg = payload_capacity_kg_;
-    state.top_module_type = top_module_type_;
-    state.state = payload_state_;
-    state.last_action = payload_last_action_;
-    state.message = payload_message_;
-    payload_state_publisher_->publish(state);
-  }
-
-  void PublishLocalizationHealth() {
-    robot_interfaces_navigation::msg::LocalizationHealth state;
-    state.header.stamp = now();
-    state.localized = localization_localized_;
-    state.state = localization_state_;
-    state.covariance_xy = localization_covariance_xy_;
-    state.covariance_threshold = localization_covariance_threshold_;
-    state.station_id = localization_station_id_;
-    state.message = localization_message_;
-    localization_health_publisher_->publish(state);
-  }
-
-  void PublishSafetyState() {
-    robot_interfaces_navigation::msg::SafetyState state;
-    state.header.stamp = now();
-    state.obstacle_blocked = safety_obstacle_blocked_;
-    state.safety_stop = safety_obstacle_blocked_ || !safety_stop_reason_.empty();
-    state.state = SafetyStateName();
-    state.runtime_speed_limit_mps = safety_runtime_speed_limit_mps_;
-    state.zone_speed_limit_mps = safety_zone_speed_limit_mps_;
-    state.effective_speed_limit_mps = EffectiveSafetySpeedLimit();
-    state.stop_reason = safety_stop_reason_;
-    state.blockage_id = safety_blockage_id_;
-    state.mission_id = safety_mission_id_;
-    state.message = safety_message_;
-    safety_state_publisher_->publish(state);
-  }
-
-  std::string mission_file_;
-  std::string dock_mission_file_;
-  std::string station_file_;
-  std::string facility_file_;
-  std::string dock_file_;
-  std::string fleet_file_;
-  std::string scenario_file_;
-  std::string business_order_file_;
-  std::string robot_id_;
-  std::string top_module_type_;
-  std::string preflight_zones_file_;
-  std::string preflight_map_name_;
-  std::string action_name_;
-  std::string pause_service_name_;
-  std::string resume_service_name_;
-  std::string cancel_service_name_;
-  bool auto_start_queue_ = true;
-  bool return_to_dock_after_mission_ = false;
-  bool return_to_dock_on_low_battery_ = true;
-  bool autostart_ = false;
-  bool autostart_sent_ = false;
-  bool mission_active_ = false;
-  bool paused_ = false;
-  bool cancellation_requested_ = false;
-  bool queue_running_ = false;
-  bool queue_start_requested_ = false;
-  bool low_battery_dock_request_sent_ = false;
-  bool recoverable_ = true;
-  bool failure_recovery_enabled_ = true;
-  bool preflight_enabled_ = true;
-  bool preflight_require_station_route_ = true;
-  bool estimate_use_nav2_path_ = true;
-  bool opportunity_charge_require_idle_queue_ = true;
-  int current_goal_index_ = 0;
-  int dock_priority_ = 100;
-  int server_timeout_ms_ = 5000;
-  int estimate_nav2_server_timeout_ms_ = 50;
-  int estimate_nav2_result_timeout_ms_ = 1500;
-  int failure_retry_limit_ = 1;
-  int failure_recovery_priority_ = 90;
-  int opportunity_charge_priority_ = 75;
-  double dock_low_battery_voltage_ = 22.0;
-  double opportunity_charge_threshold_voltage_ = 23.2;
-  double critical_charge_threshold_voltage_ = 22.0;
-  double estimate_nominal_speed_mps_ = 0.35;
-  double estimate_battery_drop_per_meter_ = 0.015;
-  double estimate_min_battery_voltage_ = 22.0;
-  double preflight_default_speed_limit_mps_ = 0.6;
-  double current_battery_voltage_ = 0.0;
-  double payload_capacity_kg_ = 30.0;
-  double payload_weight_kg_ = 0.0;
-  double localization_covariance_threshold_ = 0.5;
-  double localization_covariance_xy_ = 0.0;
-  double safety_runtime_speed_limit_mps_ = 0.0;
-  double safety_zone_speed_limit_mps_ = 0.6;
-  std::uint64_t next_queue_sequence_ = 0;
-  std::uint64_t next_transport_order_sequence_ = 0;
-  std::uint64_t next_station_order_sequence_ = 0;
-  std::uint64_t next_station_sequence_order_sequence_ = 0;
-  std::uint64_t next_charging_request_sequence_ = 0;
-  std::uint64_t next_docking_request_sequence_ = 0;
-  std::uint64_t next_fleet_task_sequence_ = 0;
-  std::string current_state_ = "INITIALIZING";
-  std::string previous_state_ = "UNKNOWN";
-  std::string last_message_ = "initializing";
-  std::string failure_recovery_policy_ = "retry_then_dock";
-  std::string estimate_nav2_compute_path_action_ = "/compute_path_to_pose";
-  std::string estimate_nav2_planner_id_;
-  std::string active_recovery_mission_id_;
-  std::string last_failed_mission_id_;
-  std::string last_failure_message_;
-  std::string last_recovery_action_;
-  std::string payload_id_;
-  std::string payload_state_ = "EMPTY";
-  std::string payload_last_action_ = "none";
-  std::string payload_message_ = "payload empty";
-  std::string localization_state_ = "UNKNOWN";
-  std::string localization_station_id_;
-  std::string localization_message_ = "waiting for localization";
-  std::string safety_stop_reason_;
-  std::string safety_blockage_id_;
-  std::string safety_mission_id_;
-  std::string safety_message_ = "safety ok";
-  int current_failure_retry_count_ = 0;
-  bool payload_loaded_ = false;
-  bool localization_localized_ = false;
-  bool localization_pause_on_lost_ = true;
-  bool localization_paused_mission_ = false;
-  bool safety_obstacle_blocked_ = false;
-  bool safety_obstacle_pause_on_blockage_ = true;
-  bool safety_blockage_paused_mission_ = false;
-  bool traffic_intersection_locks_enabled_ = true;
-  std::optional<robot_tasks::MissionProfile> profile_;
-  std::vector<QueuedMission> mission_queue_;
-  std::unordered_map<std::string, StationTransportExecutionRecord>
-      station_transport_executions_;
-  std::string active_station_transport_id_;
-  std::vector<robot_tasks::MissionEvent> mission_events_;
-  std::unordered_set<std::string> paused_workflow_orders_;
-  std::unordered_map<std::string, robot_tasks::RuntimeFleetRobotState> runtime_fleet_state_;
-  std::unordered_map<std::string, RemoteTaskState> remote_tasks_;
-  robot_tasks::FacilityReservationMap facility_reservations_;
-  robot_tasks::MissionResourceMap facility_resource_by_mission_;
-  std::unordered_map<std::string, StationConfirmation> station_confirmations_;
-  std::unordered_map<std::string, FulfillmentOrder> fulfillment_orders_;
-  robot_tasks::DockingStateMap dock_states_;
-  robot_tasks::DockingMissionMap dock_by_mission_;
-  robot_tasks::RouteLockMap route_locks_;
-  robot_tasks::RouteLockReservationMap route_locks_by_mission_;
-  GoalHandleNavigateSequence::SharedPtr current_goal_handle_;
-  rclcpp_action::Client<NavigateSequence>::SharedPtr action_client_;
-  rclcpp::Node::SharedPtr nav2_path_node_;
-  rclcpp_action::Client<ComputePathToPose>::SharedPtr nav2_path_client_;
-  mutable std::mutex nav2_path_mutex_;
-  rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr pause_client_;
-  rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr resume_client_;
-  rclcpp::Client<std_srvs::srv::Trigger>::SharedPtr cancel_client_;
-  rclcpp::Publisher<robot_interfaces_core::msg::RobotState>::SharedPtr state_publisher_;
-  rclcpp::Publisher<robot_interfaces_facility::msg::PayloadState>::SharedPtr payload_state_publisher_;
-  rclcpp::Publisher<robot_interfaces_navigation::msg::LocalizationHealth>::SharedPtr
-      localization_health_publisher_;
-  rclcpp::Publisher<robot_interfaces_navigation::msg::SafetyState>::SharedPtr safety_state_publisher_;
-  rclcpp::Publisher<geometry_msgs::msg::PoseWithCovarianceStamped>::SharedPtr initial_pose_publisher_;
-  rclcpp::Subscription<robot_interfaces_core::msg::ChassisState>::SharedPtr chassis_subscription_;
-  rclcpp::Subscription<geometry_msgs::msg::PoseWithCovarianceStamped>::SharedPtr amcl_pose_subscription_;
-  rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr start_service_;
-  rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr reload_service_;
-  rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr pause_service_;
-  rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr resume_service_;
-  rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr cancel_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::GetMissionRecoveryState>::SharedPtr
-      recovery_state_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::ListMissionEvents>::SharedPtr
-      list_mission_events_service_;
-  rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr reset_recovery_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::EnqueueMission>::SharedPtr enqueue_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::CancelQueuedMission>::SharedPtr
-      cancel_queued_service_;
-  rclcpp::Service<robot_interfaces_business::srv::CancelWorkflow>::SharedPtr
-      cancel_workflow_service_;
-  rclcpp::Service<robot_interfaces_business::srv::PauseWorkflow>::SharedPtr
-      pause_workflow_service_;
-  rclcpp::Service<robot_interfaces_business::srv::ResumeWorkflow>::SharedPtr
-      resume_workflow_service_;
-  rclcpp::Service<robot_interfaces_business::srv::GetWorkflowStatus>::SharedPtr
-      get_workflow_status_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::ReprioritizeQueuedMission>::SharedPtr
-      reprioritize_queued_mission_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::ReprioritizeBatch>::SharedPtr
-      reprioritize_batch_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::PreemptMission>::SharedPtr preempt_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::EstimateMissionCost>::SharedPtr
-      estimate_mission_service_;
-  rclcpp::Service<robot_interfaces_business::srv::SubmitOrder>::SharedPtr
-      submit_unified_order_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::ListStations>::SharedPtr list_stations_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::ListStationRoutes>::SharedPtr
-      list_station_routes_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::BlockStationRoute>::SharedPtr
-      block_station_route_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::UnblockStationRoute>::SharedPtr
-      unblock_station_route_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::ListTrafficReservations>::SharedPtr
-      list_traffic_reservations_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::ClearTrafficReservation>::SharedPtr
-      clear_traffic_reservation_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::DetectTrafficDeadlock>::SharedPtr
-      detect_traffic_deadlock_service_;
-  rclcpp::Service<robot_interfaces_fleet::srv::ListFleetRobots>::SharedPtr
-      list_fleet_robots_service_;
-  rclcpp::Service<robot_interfaces_fleet::srv::UpdateFleetRobotState>::SharedPtr
-      update_fleet_robot_state_service_;
-  rclcpp::Service<robot_interfaces_fleet::srv::UpdateRemoteTaskState>::SharedPtr
-      update_remote_task_state_service_;
-  rclcpp::Service<robot_interfaces_fleet::srv::PreviewFleetStationTask>::SharedPtr
-      preview_fleet_station_task_service_;
-  rclcpp::Service<robot_interfaces_fleet::srv::SubmitFleetStationTask>::SharedPtr
-      submit_fleet_station_task_service_;
-  rclcpp::Service<robot_interfaces_business::srv::ListBusinessOrderTypes>::SharedPtr
-      list_business_order_types_service_;
-  rclcpp::Service<robot_interfaces_business::srv::GetOperatorSnapshot>::SharedPtr
-      get_operator_snapshot_service_;
-  rclcpp::Service<robot_interfaces_business::srv::ListScenarioTasks>::SharedPtr
-      list_scenario_tasks_service_;
-  rclcpp::Service<robot_interfaces_business::srv::ListScenarioWorkflows>::SharedPtr
-      list_scenario_workflows_service_;
-  rclcpp::Service<robot_interfaces_facility::srv::ListFacilityResources>::SharedPtr
-      list_facility_resources_service_;
-  rclcpp::Service<robot_interfaces_facility::srv::ReserveFacilityResource>::SharedPtr
-      reserve_facility_resource_service_;
-  rclcpp::Service<robot_interfaces_facility::srv::ReleaseFacilityResource>::SharedPtr
-      release_facility_resource_service_;
-  rclcpp::Service<robot_interfaces_facility::srv::RequestLiftSession>::SharedPtr
-      request_lift_session_service_;
-  rclcpp::Service<robot_interfaces_facility::srv::ReleaseLiftSession>::SharedPtr
-      release_lift_session_service_;
-  rclcpp::Service<robot_interfaces_facility::srv::GetLiftState>::SharedPtr
-      get_lift_state_service_;
-  rclcpp::Service<robot_interfaces_facility::srv::GetDoorState>::SharedPtr
-      get_door_state_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::ListDocks>::SharedPtr list_docks_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::RequestDocking>::SharedPtr
-      request_docking_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::RequestUndocking>::SharedPtr
-      request_undocking_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::GetDockState>::SharedPtr
-      get_dock_state_service_;
-  rclcpp::Service<robot_interfaces_facility::srv::ConfirmLoad>::SharedPtr
-      confirm_load_service_;
-  rclcpp::Service<robot_interfaces_facility::srv::ConfirmUnload>::SharedPtr
-      confirm_unload_service_;
-  rclcpp::Service<robot_interfaces_facility::srv::SetPayloadLoaded>::SharedPtr
-      set_payload_loaded_service_;
-  rclcpp::Service<robot_interfaces_facility::srv::ExecuteTopModuleAction>::SharedPtr
-      execute_top_module_action_service_;
-  rclcpp::Service<robot_interfaces_navigation::srv::RequestRelocalization>::SharedPtr
-      request_relocalization_service_;
-  rclcpp::Service<robot_interfaces_navigation::srv::SetInitialPoseFromStation>::SharedPtr
-      set_initial_pose_from_station_service_;
-  rclcpp::Service<robot_interfaces_navigation::srv::SetDynamicSpeedLimit>::SharedPtr
-      set_dynamic_speed_limit_service_;
-  rclcpp::Service<robot_interfaces_navigation::srv::ReportObstacleBlockage>::SharedPtr
-      report_obstacle_blockage_service_;
-  rclcpp::Service<robot_interfaces_navigation::srv::ClearObstacleBlockage>::SharedPtr
-      clear_obstacle_blockage_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::RequestCharging>::SharedPtr
-      request_charging_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::RequestOpportunityCharging>::SharedPtr
-      request_opportunity_charging_service_;
-  rclcpp::Service<robot_interfaces_facility::srv::ExecuteFacilityAction>::SharedPtr
-      execute_facility_action_service_;
-  rclcpp::Service<robot_interfaces_facility::srv::RequestStationConfirmation>::SharedPtr
-      request_station_confirmation_service_;
-  rclcpp::Service<robot_interfaces_facility::srv::GetPendingConfirmations>::SharedPtr
-      get_pending_confirmations_service_;
-  rclcpp::Service<robot_interfaces_facility::srv::ConfirmStationAction>::SharedPtr
-      confirm_station_action_service_;
-  rclcpp::Service<robot_interfaces_facility::srv::RejectStationAction>::SharedPtr
-      reject_station_action_service_;
-  rclcpp::Service<robot_interfaces_business::srv::ConfirmPick>::SharedPtr confirm_pick_service_;
-  rclcpp::Service<robot_interfaces_business::srv::ConfirmDropoff>::SharedPtr
-      confirm_dropoff_service_;
-  rclcpp::Service<robot_interfaces_business::srv::ReportShortPick>::SharedPtr
-      report_short_pick_service_;
-  rclcpp::Service<robot_interfaces_business::srv::GetOrderFulfillmentStatus>::SharedPtr
-      get_order_fulfillment_status_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::SubmitStationTransportOrder>::SharedPtr
-      submit_station_order_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::SubmitStationOrderBatch>::SharedPtr
-      submit_station_order_batch_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::CancelStationOrderBatch>::SharedPtr
-      cancel_station_order_batch_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::SubmitStationSequenceTask>::SharedPtr
-      submit_station_sequence_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::EstimateStationTransport>::SharedPtr
-      estimate_station_transport_service_;
-  rclcpp::Service<robot_interfaces_mission::srv::EstimateStationSequence>::SharedPtr
-      estimate_station_sequence_service_;
-  rclcpp::Service<std_srvs::srv::Trigger>::SharedPtr return_to_dock_service_;
-  rclcpp::TimerBase::SharedPtr timer_;

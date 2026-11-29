@@ -22,7 +22,8 @@ namespace topics = robot_utils::topics;
 class OdomPathRecorderNode final : public rclcpp::Node
 {
 public:
-  OdomPathRecorderNode() : Node("odom_path_recorder_node")
+  OdomPathRecorderNode()
+      : Node("odom_path_recorder_node")
   {
     input_topic_ = declare_parameter<std::string>("input_topic", topics::kOdom);
     output_topic_ = declare_parameter<std::string>("output_topic", topics::kChassisOdomPath);
@@ -30,9 +31,12 @@ public:
     min_distance_m_ = declare_parameter<double>("min_distance_m", 0.02);
     publish_period_ms_ = declare_parameter<int>("publish_period_ms", 200);
 
-    subscription_ = create_subscription<nav_msgs::msg::Odometry>(
-        input_topic_, 50, [this](nav_msgs::msg::Odometry::SharedPtr msg)
-        { AddOdom(*msg); });
+    subscription_ =
+        create_subscription<nav_msgs::msg::Odometry>(input_topic_, 50,
+                                                     [this](nav_msgs::msg::Odometry::SharedPtr msg)
+                                                     {
+                                                       AddOdom(*msg);
+                                                     });
     publisher_ = create_publisher<nav_msgs::msg::Path>(output_topic_, 10);
     reset_service_ = create_service<std_srvs::srv::Empty>(
         "/chassis/reset_odom_path",
@@ -43,9 +47,11 @@ public:
           have_last_pose_ = false;
           PublishPath();
         });
-    timer_ =
-        create_wall_timer(std::chrono::milliseconds(publish_period_ms_), [this]()
-                          { PublishPath(); });
+    timer_ = create_wall_timer(std::chrono::milliseconds(publish_period_ms_),
+                               [this]()
+                               {
+                                 PublishPath();
+                               });
   }
 
 private:

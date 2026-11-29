@@ -31,11 +31,20 @@ namespace robot_hardware
     class ScriptedBackend final : public Backend
     {
     public:
-      explicit ScriptedBackend(std::deque<std::string> reads) : reads_(std::move(reads)) {}
+      explicit ScriptedBackend(std::deque<std::string> reads)
+          : reads_(std::move(reads))
+      {
+      }
 
-      std::string Name() const override { return "scripted"; }
+      std::string Name() const override
+      {
+        return "scripted";
+      }
 
-      BackendKind Kind() const override { return BackendKind::kSerial; }
+      BackendKind Kind() const override
+      {
+        return BackendKind::kSerial;
+      }
 
       bool Open(std::string *) override
       {
@@ -43,9 +52,15 @@ namespace robot_hardware
         return true;
       }
 
-      void Close() override { open_ = false; }
+      void Close() override
+      {
+        open_ = false;
+      }
 
-      bool IsOpen() const override { return open_; }
+      bool IsOpen() const override
+      {
+        return open_;
+      }
 
       bool WriteCommand(const Command &command, std::string *) override
       {
@@ -64,7 +79,10 @@ namespace robot_hardware
         return next;
       }
 
-      Command LastCommand() const { return last_command_; }
+      Command LastCommand() const
+      {
+        return last_command_;
+      }
 
     private:
       bool open_ = false;
@@ -72,7 +90,7 @@ namespace robot_hardware
       Command last_command_;
     };
 
-  } // namespace
+  }  // namespace
 
   TEST(AdapterTest, Constructor_NullBackend_ThrowsInvalidArgument)
   {
@@ -94,8 +112,7 @@ namespace robot_hardware
     Config config;
     config.track_width_m = 0.0;
 
-    EXPECT_THROW(
-        Adapter(std::make_unique<MockBackend>(), config), std::invalid_argument);
+    EXPECT_THROW(Adapter(std::make_unique<MockBackend>(), config), std::invalid_argument);
   }
 
   TEST(AdapterTest, ValidateCalibration_NonFiniteGeometry_Fails)
@@ -121,13 +138,12 @@ namespace robot_hardware
   TEST(AdapterTest, ValidateProtocol_UnknownValue_FailsClearly)
   {
     Config config;
-    config.protocol = "mick_binray"; // 典型拼写错误
+    config.protocol = "mick_binray";  // 典型拼写错误
     std::string error;
 
     EXPECT_FALSE(ValidateConfig(config, &error));
     EXPECT_NE(error.find("protocol"), std::string::npos);
-    EXPECT_THROW(
-        Adapter(std::make_unique<MockBackend>(), config), std::invalid_argument);
+    EXPECT_THROW(Adapter(std::make_unique<MockBackend>(), config), std::invalid_argument);
   }
 
   TEST(AdapterTest, ValidateProtocol_KnownValues_Succeed)
@@ -192,9 +208,8 @@ namespace robot_hardware
 
     Snapshot state;
     ASSERT_TRUE(adapter.Read(0.1, &state, nullptr));
-    const WheelSpeeds expected = EstimateWheelSpeeds(
-        command, "diff_drive", config.wheel_diameter_m, config.wheel_base_m,
-        config.track_width_m);
+    const WheelSpeeds expected = EstimateWheelSpeeds(command, "diff_drive", config.wheel_diameter_m,
+                                                     config.wheel_base_m, config.track_width_m);
 
     EXPECT_NEAR(state.wheel_speeds.rpm[0], expected.rpm[0], 1e-9);
     EXPECT_NEAR(state.wheel_speeds.rpm[1], expected.rpm[1], 1e-9);
@@ -317,4 +332,4 @@ namespace robot_hardware
     EXPECT_FALSE(adapter.State().connected);
   }
 
-} // namespace robot_hardware
+}  // namespace robot_hardware

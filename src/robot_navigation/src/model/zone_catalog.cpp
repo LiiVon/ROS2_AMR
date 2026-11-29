@@ -30,8 +30,11 @@ namespace robot_navigation
 
     std::string ToLower(std::string value)
     {
-      std::transform(value.begin(), value.end(), value.begin(), [](unsigned char c)
-                     { return static_cast<char>(std::tolower(c)); });
+      std::transform(value.begin(), value.end(), value.begin(),
+                     [](unsigned char c)
+                     {
+                       return static_cast<char>(std::tolower(c));
+                     });
       return value;
     }
 
@@ -84,19 +87,28 @@ namespace robot_navigation
 
     void SortZones(std::vector<MapZone> &zones)
     {
-      std::sort(zones.begin(), zones.end(), [](const MapZone &lhs, const MapZone &rhs)
+      std::sort(zones.begin(), zones.end(),
+                [](const MapZone &lhs, const MapZone &rhs)
                 {
-    if (lhs.map_name != rhs.map_name) {
-      return lhs.map_name < rhs.map_name;
+                  if (lhs.map_name != rhs.map_name)
+                  {
+                    return lhs.map_name < rhs.map_name;
+                  }
+                  return lhs.zone_id < rhs.zone_id;
+                });
     }
-    return lhs.zone_id < rhs.zone_id; });
-    }
 
-  } // namespace
+  }  // namespace
 
-  ZoneCatalog::ZoneCatalog(std::filesystem::path zones_file) : zones_file_(std::move(zones_file)) {}
+  ZoneCatalog::ZoneCatalog(std::filesystem::path zones_file)
+      : zones_file_(std::move(zones_file))
+  {
+  }
 
-  const std::filesystem::path &ZoneCatalog::ZonesFile() const { return zones_file_; }
+  const std::filesystem::path &ZoneCatalog::ZonesFile() const
+  {
+    return zones_file_;
+  }
 
   std::vector<MapZone> ZoneCatalog::Load(const bool include_disabled) const
   {
@@ -105,29 +117,31 @@ namespace robot_navigation
     {
       return zones;
     }
-    zones.erase(
-        std::remove_if(zones.begin(), zones.end(), [](const MapZone &zone)
-                       { return !zone.enabled; }),
-        zones.end());
+    zones.erase(std::remove_if(zones.begin(), zones.end(),
+                               [](const MapZone &zone)
+                               {
+                                 return !zone.enabled;
+                               }),
+                zones.end());
     return zones;
   }
 
-  std::vector<MapZone> ZoneCatalog::ForMap(
-      const std::string &map_name, const bool include_disabled) const
+  std::vector<MapZone> ZoneCatalog::ForMap(const std::string &map_name,
+                                           const bool include_disabled) const
   {
     auto zones = Load(include_disabled);
-    zones.erase(
-        std::remove_if(
-            zones.begin(), zones.end(),
-            [&map_name](const MapZone &zone)
-            { return zone.map_name != map_name; }),
-        zones.end());
+    zones.erase(std::remove_if(zones.begin(), zones.end(),
+                               [&map_name](const MapZone &zone)
+                               {
+                                 return zone.map_name != map_name;
+                               }),
+                zones.end());
     return zones;
   }
 
-  ZoneEvaluation ZoneCatalog::EvaluatePoint(
-      const std::string &map_name, const double x, const double y,
-      const double default_speed_limit_mps) const
+  ZoneEvaluation ZoneCatalog::EvaluatePoint(const std::string &map_name, const double x,
+                                            const double y,
+                                            const double default_speed_limit_mps) const
   {
     ZoneEvaluation result;
     result.config_valid = true;
@@ -289,8 +303,7 @@ namespace robot_navigation
       const double yi = zone.polygon_y[i];
       const double xj = zone.polygon_x[j];
       const double yj = zone.polygon_y[j];
-      const bool crosses = ((yi > y) != (yj > y)) &&
-                           (x < (xj - xi) * (y - yi) / (yj - yi) + xi);
+      const bool crosses = ((yi > y) != (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi);
       if (crosses)
       {
         inside = !inside;
@@ -339,4 +352,4 @@ namespace robot_navigation
     return std::nullopt;
   }
 
-} // namespace robot_navigation
+}  // namespace robot_navigation

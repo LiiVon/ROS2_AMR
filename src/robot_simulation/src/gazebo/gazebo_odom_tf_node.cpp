@@ -20,7 +20,8 @@ namespace topics = robot_utils::topics;
 class GazeboOdomTfNode final : public rclcpp::Node
 {
 public:
-  GazeboOdomTfNode() : Node("gazebo_odom_tf_node")
+  GazeboOdomTfNode()
+      : Node("gazebo_odom_tf_node")
   {
     input_topic_ = declare_parameter<std::string>("input_topic", topics::kGazeboOdom);
     output_topic_ = declare_parameter<std::string>("output_topic", topics::kOdom);
@@ -29,16 +30,19 @@ public:
 
     odom_publisher_ = create_publisher<nav_msgs::msg::Odometry>(output_topic_, 10);
     tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
-    odom_subscription_ = create_subscription<nav_msgs::msg::Odometry>(
-        input_topic_, 10, [this](nav_msgs::msg::Odometry::SharedPtr msg)
-        { Publish(*msg); });
+    odom_subscription_ =
+        create_subscription<nav_msgs::msg::Odometry>(input_topic_, 10,
+                                                     [this](nav_msgs::msg::Odometry::SharedPtr msg)
+                                                     {
+                                                       Publish(*msg);
+                                                     });
   }
 
 private:
   void Publish(const nav_msgs::msg::Odometry &input)
   {
-    const auto odom = robot_simulation::ProjectOdometryToPlanarFootprint(
-        input, odom_frame_, base_frame_);
+    const auto odom =
+        robot_simulation::ProjectOdometryToPlanarFootprint(input, odom_frame_, base_frame_);
     odom_publisher_->publish(odom);
 
     geometry_msgs::msg::TransformStamped transform;

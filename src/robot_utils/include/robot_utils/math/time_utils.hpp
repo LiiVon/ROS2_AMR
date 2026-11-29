@@ -42,4 +42,4 @@ namespace robot_utils
         std::chrono::duration<double>(seconds));
   }
 
-} // namespace robot_utils
+}  // namespace robot_utils

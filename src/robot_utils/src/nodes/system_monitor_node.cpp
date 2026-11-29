@@ -67,9 +67,12 @@ namespace
    * @param value 布尔值
    * @return "true" 或 "false"
    */
-  std::string BoolString(const bool value) { return value ? "true" : "false"; }
+  std::string BoolString(const bool value)
+  {
+    return value ? "true" : "false";
+  }
 
-} // namespace
+}  // namespace
 
 class SystemMonitorNode final : public rclcpp::Node
 {
@@ -83,7 +86,9 @@ public:
    *          publish_period_ms         /system/health 与诊断项的发布周期（毫秒，默认 200，
    *                                    下限 50，避免把 diagnostics 打爆）
    */
-  SystemMonitorNode() : Node("system_monitor_node"), diagnostics_(this)
+  SystemMonitorNode()
+      : Node("system_monitor_node"),
+        diagnostics_(this)
   {
     stale_timeout_ms_ = declare_parameter<int>("stale_timeout_ms", 1000);
     low_battery_voltage_ = declare_parameter<double>("low_battery_voltage", 22.0);
@@ -92,52 +97,86 @@ public:
 
     diagnostics_.setHardwareID("robot");
     diagnostics_.setPeriod(static_cast<double>(std::max(50, publish_period_ms_)) / 1000.0);
-    diagnostics_.add("system/chassis", [this](diagnostic_updater::DiagnosticStatusWrapper &stat)
-                     { FillDiagnosticStatus(CheckChassis(), stat); });
-    diagnostics_.add("system/battery", [this](diagnostic_updater::DiagnosticStatusWrapper &stat)
-                     { FillDiagnosticStatus(CheckBattery(), stat); });
-    diagnostics_.add(
-        "system/emergency_stop", [this](diagnostic_updater::DiagnosticStatusWrapper &stat)
-        { FillDiagnosticStatus(CheckEmergencyStop(), stat); });
-    diagnostics_.add("system/scan", [this](diagnostic_updater::DiagnosticStatusWrapper &stat)
-                     { FillDiagnosticStatus(CheckTopicFreshness("system/scan", scan_seen_, scan_stamp_), stat); });
-    diagnostics_.add("system/imu", [this](diagnostic_updater::DiagnosticStatusWrapper &stat)
-                     { FillDiagnosticStatus(CheckTopicFreshness("system/imu", imu_seen_, imu_stamp_), stat); });
-    diagnostics_.add("system/odom", [this](diagnostic_updater::DiagnosticStatusWrapper &stat)
-                     { FillDiagnosticStatus(CheckTopicFreshness("system/odom", odom_seen_, odom_stamp_), stat); });
-    health_publisher_ = create_publisher<robot_interfaces_core::msg::RobotState>(topics::kSystemHealth, 10);
+    diagnostics_.add("system/chassis",
+                     [this](diagnostic_updater::DiagnosticStatusWrapper &stat)
+                     {
+                       FillDiagnosticStatus(CheckChassis(), stat);
+                     });
+    diagnostics_.add("system/battery",
+                     [this](diagnostic_updater::DiagnosticStatusWrapper &stat)
+                     {
+                       FillDiagnosticStatus(CheckBattery(), stat);
+                     });
+    diagnostics_.add("system/emergency_stop",
+                     [this](diagnostic_updater::DiagnosticStatusWrapper &stat)
+                     {
+                       FillDiagnosticStatus(CheckEmergencyStop(), stat);
+                     });
+    diagnostics_.add("system/scan",
+                     [this](diagnostic_updater::DiagnosticStatusWrapper &stat)
+                     {
+                       FillDiagnosticStatus(
+                           CheckTopicFreshness("system/scan", scan_seen_, scan_stamp_), stat);
+                     });
+    diagnostics_.add("system/imu",
+                     [this](diagnostic_updater::DiagnosticStatusWrapper &stat)
+                     {
+                       FillDiagnosticStatus(
+                           CheckTopicFreshness("system/imu", imu_seen_, imu_stamp_), stat);
+                     });
+    diagnostics_.add("system/odom",
+                     [this](diagnostic_updater::DiagnosticStatusWrapper &stat)
+                     {
+                       FillDiagnosticStatus(
+                           CheckTopicFreshness("system/odom", odom_seen_, odom_stamp_), stat);
+                     });
+    health_publisher_ =
+        create_publisher<robot_interfaces_core::msg::RobotState>(topics::kSystemHealth, 10);
 
     chassis_subscription_ = create_subscription<robot_interfaces_core::msg::ChassisState>(
-        topics::kChassisState, 10, [this](robot_interfaces_core::msg::ChassisState::SharedPtr msg)
+        topics::kChassisState, 10,
+        [this](robot_interfaces_core::msg::ChassisState::SharedPtr msg)
         {
           chassis_state_ = *msg;
           chassis_seen_ = true;
-          chassis_stamp_ = now(); });
-    emergency_subscription_ = create_subscription<std_msgs::msg::Bool>(
-        topics::kSystemEmergencyStop, 10, [this](std_msgs::msg::Bool::SharedPtr msg)
-        {
-          emergency_stop_ = msg->data;
-          emergency_seen_ = true;
-          emergency_stamp_ = now(); });
+          chassis_stamp_ = now();
+        });
+    emergency_subscription_ =
+        create_subscription<std_msgs::msg::Bool>(topics::kSystemEmergencyStop, 10,
+                                                 [this](std_msgs::msg::Bool::SharedPtr msg)
+                                                 {
+                                                   emergency_stop_ = msg->data;
+                                                   emergency_seen_ = true;
+                                                   emergency_stamp_ = now();
+                                                 });
     scan_subscription_ = create_subscription<sensor_msgs::msg::LaserScan>(
-        topics::kScan, 10, [this](sensor_msgs::msg::LaserScan::SharedPtr)
+        topics::kScan, 10,
+        [this](sensor_msgs::msg::LaserScan::SharedPtr)
         {
           scan_seen_ = true;
-          scan_stamp_ = now(); });
-    imu_subscription_ = create_subscription<sensor_msgs::msg::Imu>(
-        topics::kImu, 10, [this](sensor_msgs::msg::Imu::SharedPtr)
-        {
-          imu_seen_ = true;
-          imu_stamp_ = now(); });
-    odom_subscription_ = create_subscription<nav_msgs::msg::Odometry>(
-        topics::kOdom, 10, [this](nav_msgs::msg::Odometry::SharedPtr)
-        {
-          odom_seen_ = true;
-          odom_stamp_ = now(); });
+          scan_stamp_ = now();
+        });
+    imu_subscription_ =
+        create_subscription<sensor_msgs::msg::Imu>(topics::kImu, 10,
+                                                   [this](sensor_msgs::msg::Imu::SharedPtr)
+                                                   {
+                                                     imu_seen_ = true;
+                                                     imu_stamp_ = now();
+                                                   });
+    odom_subscription_ =
+        create_subscription<nav_msgs::msg::Odometry>(topics::kOdom, 10,
+                                                     [this](nav_msgs::msg::Odometry::SharedPtr)
+                                                     {
+                                                       odom_seen_ = true;
+                                                       odom_stamp_ = now();
+                                                     });
 
     const auto period = std::chrono::milliseconds(std::max(50, publish_period_ms_));
-    timer_ = create_wall_timer(period, [this]()
-                               { PublishHealth(); });
+    timer_ = create_wall_timer(period,
+                               [this]()
+                               {
+                                 PublishHealth();
+                               });
   }
 
 private:
@@ -165,9 +204,9 @@ private:
    * @param values 附加键值对（电压、backend 等，便于排障）
    * @return DiagnosticStatus 消息，hardware_id 固定为 "robot"
    */
-  diagnostic_msgs::msg::DiagnosticStatus MakeStatus(
-      const std::string &name, const uint8_t level, const std::string &message,
-      const std::vector<diagnostic_msgs::msg::KeyValue> &values = {}) const
+  diagnostic_msgs::msg::DiagnosticStatus
+  MakeStatus(const std::string &name, const uint8_t level, const std::string &message,
+             const std::vector<diagnostic_msgs::msg::KeyValue> &values = {}) const
   {
     diagnostic_msgs::msg::DiagnosticStatus status;
     status.name = name;
@@ -188,19 +227,18 @@ private:
   {
     if (!IsFresh(chassis_seen_, chassis_stamp_))
     {
-      return MakeStatus(
-          "system/chassis", diagnostic_msgs::msg::DiagnosticStatus::ERROR,
-          "chassis state timeout");
+      return MakeStatus("system/chassis", diagnostic_msgs::msg::DiagnosticStatus::ERROR,
+                        "chassis state timeout");
     }
     const auto level = chassis_state_.connected ? diagnostic_msgs::msg::DiagnosticStatus::OK
                                                 : diagnostic_msgs::msg::DiagnosticStatus::ERROR;
-    return MakeStatus(
-        "system/chassis", level, chassis_state_.connected ? "connected" : "disconnected",
-        {
-            MakeKeyValue("backend", chassis_state_.backend),
-            MakeKeyValue("connected", BoolString(chassis_state_.connected)),
-            MakeKeyValue("status", chassis_state_.status),
-        });
+    return MakeStatus("system/chassis", level,
+                      chassis_state_.connected ? "connected" : "disconnected",
+                      {
+                          MakeKeyValue("backend", chassis_state_.backend),
+                          MakeKeyValue("connected", BoolString(chassis_state_.connected)),
+                          MakeKeyValue("status", chassis_state_.status),
+                      });
   }
 
   /**
@@ -214,9 +252,8 @@ private:
   {
     if (!IsFresh(chassis_seen_, chassis_stamp_))
     {
-      return MakeStatus(
-          "system/battery", diagnostic_msgs::msg::DiagnosticStatus::STALE,
-          "battery unavailable");
+      return MakeStatus("system/battery", diagnostic_msgs::msg::DiagnosticStatus::STALE,
+                        "battery unavailable");
     }
     uint8_t level = diagnostic_msgs::msg::DiagnosticStatus::OK;
     std::string message = "battery normal";
@@ -230,9 +267,8 @@ private:
       level = diagnostic_msgs::msg::DiagnosticStatus::WARN;
       message = "battery low";
     }
-    return MakeStatus(
-        "system/battery", level, message,
-        {MakeKeyValue("voltage", std::to_string(chassis_state_.battery_voltage))});
+    return MakeStatus("system/battery", level, message,
+                      {MakeKeyValue("voltage", std::to_string(chassis_state_.battery_voltage))});
   }
 
   /**
@@ -244,15 +280,14 @@ private:
   {
     if (!IsFresh(emergency_seen_, emergency_stamp_))
     {
-      return MakeStatus(
-          "system/emergency_stop", diagnostic_msgs::msg::DiagnosticStatus::STALE,
-          "emergency stop state timeout");
+      return MakeStatus("system/emergency_stop", diagnostic_msgs::msg::DiagnosticStatus::STALE,
+                        "emergency stop state timeout");
     }
     const auto level = emergency_stop_ ? diagnostic_msgs::msg::DiagnosticStatus::WARN
                                        : diagnostic_msgs::msg::DiagnosticStatus::OK;
-    return MakeStatus(
-        "system/emergency_stop", level, emergency_stop_ ? "emergency stop active" : "clear",
-        {MakeKeyValue("active", BoolString(emergency_stop_))});
+    return MakeStatus("system/emergency_stop", level,
+                      emergency_stop_ ? "emergency stop active" : "clear",
+                      {MakeKeyValue("active", BoolString(emergency_stop_))});
   }
 
   /**
@@ -264,13 +299,14 @@ private:
    * @details 用 STALE 而不是 ERROR：数据断流通常由上游节点未启动或重启引起，
    *          与“硬件报错”区分开，诊断面板上一眼能看出来。
    */
-  diagnostic_msgs::msg::DiagnosticStatus CheckTopicFreshness(
-      const std::string &name, const bool seen, const rclcpp::Time &stamp) const
+  diagnostic_msgs::msg::DiagnosticStatus
+  CheckTopicFreshness(const std::string &name, const bool seen, const rclcpp::Time &stamp) const
   {
     const bool fresh = IsFresh(seen, stamp);
-    return MakeStatus(
-        name, fresh ? diagnostic_msgs::msg::DiagnosticStatus::OK : diagnostic_msgs::msg::DiagnosticStatus::STALE,
-        fresh ? "fresh" : "stale");
+    return MakeStatus(name,
+                      fresh ? diagnostic_msgs::msg::DiagnosticStatus::OK
+                            : diagnostic_msgs::msg::DiagnosticStatus::STALE,
+                      fresh ? "fresh" : "stale");
   }
 
   /**
@@ -296,9 +332,8 @@ private:
    * @param wrapper diagnostic_updater 回调提供的输出对象
    * @details 只做“拷贝 + summary”，不在回调里做任何计算，保证诊断发布周期稳定。
    */
-  void FillDiagnosticStatus(
-      const diagnostic_msgs::msg::DiagnosticStatus &status,
-      diagnostic_updater::DiagnosticStatusWrapper &wrapper) const
+  void FillDiagnosticStatus(const diagnostic_msgs::msg::DiagnosticStatus &status,
+                            diagnostic_updater::DiagnosticStatusWrapper &wrapper) const
   {
     wrapper.summary(status.level, status.message);
     for (const auto &value : status.values)

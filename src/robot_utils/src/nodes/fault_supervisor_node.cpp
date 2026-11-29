@@ -47,7 +47,8 @@ public:
    *          command_cooldown_ms  两次急停/解除命令之间的最小间隔（毫秒，默认 500）
    *          startup_grace_ms     启动宽限期（毫秒，默认 2000），期间 ERROR 不触发急停
    */
-  FaultSupervisorNode() : Node("fault_supervisor_node")
+  FaultSupervisorNode()
+      : Node("fault_supervisor_node")
   {
     auto_clear_ = declare_parameter<bool>("auto_clear", true);
     command_cooldown_ms_ = declare_parameter<int>("command_cooldown_ms", 500);
@@ -60,19 +61,23 @@ public:
     }
     started_stamp_ = now();
 
-    state_publisher_ = create_publisher<robot_interfaces_core::msg::RobotState>(topics::kSystemFaultState, 10);
+    state_publisher_ =
+        create_publisher<robot_interfaces_core::msg::RobotState>(topics::kSystemFaultState, 10);
     health_subscription_ = create_subscription<robot_interfaces_core::msg::RobotState>(
-        topics::kSystemHealth, 10, [this](robot_interfaces_core::msg::RobotState::SharedPtr msg)
+        topics::kSystemHealth, 10,
+        [this](robot_interfaces_core::msg::RobotState::SharedPtr msg)
         {
           last_health_ = *msg;
           health_seen_ = true;
-          last_health_stamp_ = now(); });
-    enable_estop_client_ =
-        create_client<std_srvs::srv::SetBool>("/teleop/enable_emergency_stop");
-    clear_estop_client_ =
-        create_client<std_srvs::srv::SetBool>("/teleop/clear_emergency_stop");
-    timer_ = create_wall_timer(100ms, [this]()
-                               { Tick(); });
+          last_health_stamp_ = now();
+        });
+    enable_estop_client_ = create_client<std_srvs::srv::SetBool>("/teleop/enable_emergency_stop");
+    clear_estop_client_ = create_client<std_srvs::srv::SetBool>("/teleop/clear_emergency_stop");
+    timer_ = create_wall_timer(100ms,
+                               [this]()
+                               {
+                                 Tick();
+                               });
   }
 
 private:

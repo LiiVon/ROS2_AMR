@@ -26,26 +26,36 @@ namespace topics = robot_utils::topics;
 class PurePursuitControllerNode final : public rclcpp::Node
 {
 public:
-  PurePursuitControllerNode() : Node("pure_pursuit_controller_node")
+  PurePursuitControllerNode()
+      : Node("pure_pursuit_controller_node")
   {
     lookahead_distance_ = declare_parameter<double>("lookahead_distance", 0.8);
     target_speed_ = declare_parameter<double>("target_speed", 0.35);
     max_angular_speed_ = declare_parameter<double>("max_angular_speed", 1.2);
     goal_tolerance_ = std::max(0.0, declare_parameter<double>("goal_tolerance", 0.10));
     odom_timeout_ms_ = declare_parameter<int>("odom_timeout_ms", 300);
-    odom_subscription_ = create_subscription<nav_msgs::msg::Odometry>(
-        topics::kOdom, 10, [this](nav_msgs::msg::Odometry::SharedPtr msg)
-        {
-          odom_ = msg;
-          last_odom_stamp_ = now();
-          have_odom_ = true; });
-    path_subscription_ = create_subscription<nav_msgs::msg::Path>(
-        topics::kReferencePath, 1, [this](nav_msgs::msg::Path::SharedPtr msg)
-        { path_ = msg; });
+    odom_subscription_ =
+        create_subscription<nav_msgs::msg::Odometry>(topics::kOdom, 10,
+                                                     [this](nav_msgs::msg::Odometry::SharedPtr msg)
+                                                     {
+                                                       odom_ = msg;
+                                                       last_odom_stamp_ = now();
+                                                       have_odom_ = true;
+                                                     });
+    path_subscription_ =
+        create_subscription<nav_msgs::msg::Path>(topics::kReferencePath, 1,
+                                                 [this](nav_msgs::msg::Path::SharedPtr msg)
+                                                 {
+                                                   path_ = msg;
+                                                 });
     cmd_publisher_ = create_publisher<geometry_msgs::msg::Twist>(topics::kTrackingCmdVel, 10);
-    error_publisher_ = create_publisher<robot_interfaces_core::msg::TrackingError>(topics::kTrackingError, 10);
-    timer_ = create_wall_timer(std::chrono::milliseconds(50), [this]()
-                               { Tick(); });
+    error_publisher_ =
+        create_publisher<robot_interfaces_core::msg::TrackingError>(topics::kTrackingError, 10);
+    timer_ = create_wall_timer(std::chrono::milliseconds(50),
+                               [this]()
+                               {
+                                 Tick();
+                               });
   }
 
 private:
@@ -94,10 +104,9 @@ private:
         robot_path_tracking::SignedLateralError(nearest_pose.position.x, nearest_pose.position.y,
                                                 path_yaw, pose.position.x, pose.position.y);
     const auto &goal = path_->poses.back().pose.position;
-    const double distance_to_goal =
-        std::hypot(goal.x - pose.position.x, goal.y - pose.position.y);
-    if (robot_path_tracking::IsFinalWaypointReached(
-            nearest_index, path_->poses.size(), distance_to_goal, goal_tolerance_))
+    const double distance_to_goal = std::hypot(goal.x - pose.position.x, goal.y - pose.position.y);
+    if (robot_path_tracking::IsFinalWaypointReached(nearest_index, path_->poses.size(),
+                                                    distance_to_goal, goal_tolerance_))
     {
       cmd_publisher_->publish(geometry_msgs::msg::Twist{});
       PublishError(nearest_index, lateral_error, 0.0, 0.0);
@@ -175,8 +184,8 @@ private:
     return path_->poses.size() - 1;
   }
 
-  void PublishError(const int nearest_index, const double lateral_error,
-                    const double heading_error, const double speed)
+  void PublishError(const int nearest_index, const double lateral_error, const double heading_error,
+                    const double speed)
   {
     robot_interfaces_core::msg::TrackingError error;
     error.header.stamp = now();

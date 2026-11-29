@@ -16,11 +16,10 @@ namespace robot_simulation
   namespace
   {
 
-    geometry_msgs::msg::Quaternion PlanarQuaternion(
-        const geometry_msgs::msg::Quaternion &orientation)
+    geometry_msgs::msg::Quaternion
+    PlanarQuaternion(const geometry_msgs::msg::Quaternion &orientation)
     {
-      tf2::Quaternion input(
-          orientation.x, orientation.y, orientation.z, orientation.w);
+      tf2::Quaternion input(orientation.x, orientation.y, orientation.z, orientation.w);
       const double norm_squared = input.length2();
       if (!std::isfinite(norm_squared) || norm_squared <= 1e-12)
       {
@@ -46,11 +45,11 @@ namespace robot_simulation
       return output;
     }
 
-  } // namespace
+  }  // namespace
 
-  nav_msgs::msg::Odometry ProjectOdometryToPlanarFootprint(
-      const nav_msgs::msg::Odometry &input, const std::string &odom_frame,
-      const std::string &base_frame)
+  nav_msgs::msg::Odometry ProjectOdometryToPlanarFootprint(const nav_msgs::msg::Odometry &input,
+                                                           const std::string &odom_frame,
+                                                           const std::string &base_frame)
   {
     nav_msgs::msg::Odometry output = input;
     output.header.frame_id = odom_frame;
@@ -60,4 +59,4 @@ namespace robot_simulation
     return output;
   }
 
-} // namespace robot_simulation
+}  // namespace robot_simulation

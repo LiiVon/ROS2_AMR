@@ -76,7 +76,10 @@ namespace
     return pose;
   }
 
-  geometry_msgs::msg::Pose HiddenPose() { return Pose(0.0, 0.0, -2.0, 0.0); }
+  geometry_msgs::msg::Pose HiddenPose()
+  {
+    return Pose(0.0, 0.0, -2.0, 0.0);
+  }
 
   double Lerp(const double start, const double finish, const double ratio)
   {
@@ -100,12 +103,13 @@ namespace
 
   constexpr double kShowcaseReviewHoldSeconds = 600.0;
 
-} // namespace
+}  // namespace
 
 class AmrSimGazeboEntityBridgeNode final : public rclcpp::Node
 {
 public:
-  AmrSimGazeboEntityBridgeNode() : Node("amr_sim_gazebo_entity_bridge_node")
+  AmrSimGazeboEntityBridgeNode()
+      : Node("amr_sim_gazebo_entity_bridge_node")
   {
     set_pose_service_ =
         declare_parameter<std::string>("set_pose_service", "/world/indoor_room/set_pose");
@@ -123,68 +127,85 @@ public:
 
     InitStationLayout();
     set_pose_client_ = create_client<ros_gz_interfaces::srv::SetEntityPose>(set_pose_service_);
-    door_client_ = create_client<robot_interfaces_facility::srv::GetDoorState>("/facility/get_door_state");
-    dock_client_ = create_client<robot_interfaces_mission::srv::GetDockState>("/mission/get_dock_state");
-    lift_client_ = create_client<robot_interfaces_facility::srv::GetLiftState>("/facility/get_lift_state");
-    pending_client_ =
-        create_client<robot_interfaces_facility::srv::GetPendingConfirmations>("/facility/get_pending_confirmations");
-    fleet_client_ = create_client<robot_interfaces_fleet::srv::ListFleetRobots>("/fleet/list_robots");
+    door_client_ =
+        create_client<robot_interfaces_facility::srv::GetDoorState>("/facility/get_door_state");
+    dock_client_ =
+        create_client<robot_interfaces_mission::srv::GetDockState>("/mission/get_dock_state");
+    lift_client_ =
+        create_client<robot_interfaces_facility::srv::GetLiftState>("/facility/get_lift_state");
+    pending_client_ = create_client<robot_interfaces_facility::srv::GetPendingConfirmations>(
+        "/facility/get_pending_confirmations");
+    fleet_client_ =
+        create_client<robot_interfaces_fleet::srv::ListFleetRobots>("/fleet/list_robots");
     traffic_client_ = create_client<robot_interfaces_mission::srv::ListTrafficReservations>(
         "/mission/list_reservations");
     events_client_ =
         create_client<robot_interfaces_mission::srv::ListMissionEvents>("/mission/list_events");
-    deadlock_client_ =
-        create_client<robot_interfaces_mission::srv::DetectTrafficDeadlock>("/mission/detect_deadlock");
+    deadlock_client_ = create_client<robot_interfaces_mission::srv::DetectTrafficDeadlock>(
+        "/mission/detect_deadlock");
 
     odom_subscription_ = create_subscription<nav_msgs::msg::Odometry>(
-        odom_topic_, 10, [this](nav_msgs::msg::Odometry::SharedPtr msg)
+        odom_topic_, 10,
+        [this](nav_msgs::msg::Odometry::SharedPtr msg)
         {
           robot_pose_.x = msg->pose.pose.position.x;
           robot_pose_.y = msg->pose.pose.position.y;
           robot_pose_.yaw = YawFromQuaternion(msg->pose.pose.orientation);
-          have_robot_pose_ = true; });
+          have_robot_pose_ = true;
+        });
     robot2_odom_subscription_ = create_subscription<nav_msgs::msg::Odometry>(
-        robot2_odom_topic_, 10, [this](nav_msgs::msg::Odometry::SharedPtr msg)
+        robot2_odom_topic_, 10,
+        [this](nav_msgs::msg::Odometry::SharedPtr msg)
         {
-          if (robot2_pose_bridge_enabled_) {
+          if (robot2_pose_bridge_enabled_)
+          {
             return;
           }
           robot2_pose_.x = msg->pose.pose.position.x;
           robot2_pose_.y = msg->pose.pose.position.y;
-          robot2_pose_.yaw = YawFromQuaternion(msg->pose.pose.orientation); });
+          robot2_pose_.yaw = YawFromQuaternion(msg->pose.pose.orientation);
+        });
     payload_subscription_ = create_subscription<robot_interfaces_facility::msg::PayloadState>(
-        topics::kFacilityPayloadState, 10, [this](robot_interfaces_facility::msg::PayloadState::SharedPtr msg)
+        topics::kFacilityPayloadState, 10,
+        [this](robot_interfaces_facility::msg::PayloadState::SharedPtr msg)
         {
           const bool was_loaded = payload_loaded_;
           const std::string previous_action = payload_last_action_;
           payload_loaded_ = msg->loaded;
           payload_last_action_ = msg->last_action;
           payload_top_module_ = msg->top_module_type;
-          if (payload_loaded_ && !was_loaded) {
+          if (payload_loaded_ && !was_loaded)
+          {
             payload_load_started_s_ = now().seconds();
             payload_delivered_visible_ = false;
-          } else if (was_loaded && msg->last_action == "confirm_unload") {
+          }
+          else if (was_loaded && msg->last_action == "confirm_unload")
+          {
             payload_unload_started_s_ = now().seconds();
             payload_delivered_visible_ = true;
-            payload_delivered_pose_ =
-                have_robot_pose_ ? robot_pose_ : stations_.at("storage_b");
+            payload_delivered_pose_ = have_robot_pose_ ? robot_pose_ : stations_.at("storage_b");
           }
           if (!payload_last_action_.empty() && payload_last_action_ != "none" &&
-              payload_last_action_ != previous_action) {
+              payload_last_action_ != previous_action)
+          {
             top_module_action_started_s_ = now().seconds();
-          } });
-    localization_subscription_ = create_subscription<robot_interfaces_navigation::msg::LocalizationHealth>(
-        topics::kNavigationLocalizationHealth, 10,
-        [this](robot_interfaces_navigation::msg::LocalizationHealth::SharedPtr msg)
-        {
-          localization_state_ = msg->state;
-          localization_localized_ = msg->localized;
+          }
         });
+    localization_subscription_ =
+        create_subscription<robot_interfaces_navigation::msg::LocalizationHealth>(
+            topics::kNavigationLocalizationHealth, 10,
+            [this](robot_interfaces_navigation::msg::LocalizationHealth::SharedPtr msg)
+            {
+              localization_state_ = msg->state;
+              localization_localized_ = msg->localized;
+            });
     safety_subscription_ = create_subscription<robot_interfaces_navigation::msg::SafetyState>(
-        topics::kNavigationSafetyState, 10, [this](robot_interfaces_navigation::msg::SafetyState::SharedPtr msg)
+        topics::kNavigationSafetyState, 10,
+        [this](robot_interfaces_navigation::msg::SafetyState::SharedPtr msg)
         {
           obstacle_blocked_ = msg->obstacle_blocked || msg->safety_stop;
-          if (obstacle_blocked_) {
+          if (obstacle_blocked_)
+          {
             obstacle_block_visible_until_s_ = now().seconds() + kShowcaseReviewHoldSeconds;
           }
           const bool was_speed_limited = speed_limited_;
@@ -193,38 +214,40 @@ public:
               (msg->effective_speed_limit_mps > 0.0 &&
                msg->effective_speed_limit_mps < msg->zone_speed_limit_mps);
           speed_limited_ = current_speed_limited;
-          if (speed_limited_) {
+          if (speed_limited_)
+          {
             speed_limit_seen_ = true;
             speed_limit_visible_until_s_ = now().seconds() + 240.0;
           }
-          if ((was_speed_limited || speed_limit_seen_) && !speed_limited_) {
+          if ((was_speed_limited || speed_limit_seen_) && !speed_limited_)
+          {
             speed_restore_visible_until_s_ = now().seconds() + kShowcaseReviewHoldSeconds;
-          } });
-    manual_takeover_subscription_ = create_subscription<std_msgs::msg::Bool>(
-        topics::kTeleopManualState, 10,
-        [this](std_msgs::msg::Bool::SharedPtr msg)
-        { manual_takeover_active_ = msg->data; });
+          }
+        });
+    manual_takeover_subscription_ =
+        create_subscription<std_msgs::msg::Bool>(topics::kTeleopManualState, 10,
+                                                 [this](std_msgs::msg::Bool::SharedPtr msg)
+                                                 {
+                                                   manual_takeover_active_ = msg->data;
+                                                 });
 
     robot2_pose_ = {-3.9, -3.8, 0.0};
-    timer_ = create_wall_timer(
-        std::chrono::duration_cast<std::chrono::nanoseconds>(
-            std::chrono::duration<double>(update_period_s_)),
-        [this]()
-        { Tick(); });
+    timer_ = create_wall_timer(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                   std::chrono::duration<double>(update_period_s_)),
+                               [this]()
+                               {
+                                 Tick();
+                               });
   }
 
 private:
   void InitStationLayout()
   {
     stations_ = {
-        {"dock", {-3.9, -3.1, 0.0}},
-        {"receiving", {-3.7, 0.65, 0.0}},
-        {"storage_a", {1.5, 2.0, 1.57}},
-        {"storage_b", {-2.0, 2.55, 1.57}},
-        {"packing", {2.0, -1.35, -1.57}},
-        {"traffic_wait", {-1.0, -4.2, 0.0}},
-        {"lift_lobby", {3.65, 2.2, 1.57}},
-        {"floor_2_dropoff", {3.65, 3.35, 1.57}},
+        {"dock", {-3.9, -3.1, 0.0}},       {"receiving", {-3.7, 0.65, 0.0}},
+        {"storage_a", {1.5, 2.0, 1.57}},   {"storage_b", {-2.0, 2.55, 1.57}},
+        {"packing", {2.0, -1.35, -1.57}},  {"traffic_wait", {-1.0, -4.2, 0.0}},
+        {"lift_lobby", {3.65, 2.2, 1.57}}, {"floor_2_dropoff", {3.65, 3.35, 1.57}},
     };
   }
 
@@ -266,14 +289,17 @@ private:
     request->door_id = "receiving_door";
     door_request_pending_ = true;
     door_client_->async_send_request(
-        request, [this](rclcpp::Client<robot_interfaces_facility::srv::GetDoorState>::SharedFuture future)
+        request,
+        [this](rclcpp::Client<robot_interfaces_facility::srv::GetDoorState>::SharedFuture future)
         {
           door_request_pending_ = false;
           const auto response = future.get();
-          if (response->success) {
+          if (response->success)
+          {
             door_status_ = response->status;
             door_available_ = response->available;
-          } });
+          }
+        });
   }
 
   void PollDock()
@@ -286,13 +312,16 @@ private:
     request->dock_id = "main_dock";
     dock_request_pending_ = true;
     dock_client_->async_send_request(
-        request, [this](rclcpp::Client<robot_interfaces_mission::srv::GetDockState>::SharedFuture future)
+        request,
+        [this](rclcpp::Client<robot_interfaces_mission::srv::GetDockState>::SharedFuture future)
         {
           dock_request_pending_ = false;
           const auto response = future.get();
-          if (response->success) {
+          if (response->success)
+          {
             dock_state_ = response->state;
-          } });
+          }
+        });
   }
 
   void PollLift()
@@ -305,14 +334,17 @@ private:
     request->lift_id = "freight_elevator";
     lift_request_pending_ = true;
     lift_client_->async_send_request(
-        request, [this](rclcpp::Client<robot_interfaces_facility::srv::GetLiftState>::SharedFuture future)
+        request,
+        [this](rclcpp::Client<robot_interfaces_facility::srv::GetLiftState>::SharedFuture future)
         {
           lift_request_pending_ = false;
           const auto response = future.get();
-          if (response->success) {
+          if (response->success)
+          {
             lift_status_ = response->status;
             lift_available_ = response->available;
-          } });
+          }
+        });
   }
 
   void PollFleet()
@@ -356,11 +388,13 @@ private:
     {
       return;
     }
-    auto request = std::make_shared<robot_interfaces_facility::srv::GetPendingConfirmations::Request>();
+    auto request =
+        std::make_shared<robot_interfaces_facility::srv::GetPendingConfirmations::Request>();
     pending_request_pending_ = true;
     pending_client_->async_send_request(
         request,
-        [this](rclcpp::Client<robot_interfaces_facility::srv::GetPendingConfirmations>::SharedFuture future)
+        [this](rclcpp::Client<robot_interfaces_facility::srv::GetPendingConfirmations>::SharedFuture
+                   future)
         {
           pending_request_pending_ = false;
           const auto response = future.get();
@@ -391,11 +425,13 @@ private:
     {
       return;
     }
-    auto request = std::make_shared<robot_interfaces_mission::srv::ListTrafficReservations::Request>();
+    auto request =
+        std::make_shared<robot_interfaces_mission::srv::ListTrafficReservations::Request>();
     traffic_request_pending_ = true;
     traffic_client_->async_send_request(
         request,
-        [this](rclcpp::Client<robot_interfaces_mission::srv::ListTrafficReservations>::SharedFuture future)
+        [this](rclcpp::Client<robot_interfaces_mission::srv::ListTrafficReservations>::SharedFuture
+                   future)
         {
           traffic_request_pending_ = false;
           const auto response = future.get();
@@ -425,11 +461,9 @@ private:
               const std::string type =
                   i < response->reservation_types.size() ? response->reservation_types[i] : "";
               const bool is_mission = type == "mission" || owner.rfind("station_order_", 0) == 0;
-              const bool is_showcase_traffic =
-                  owner.find("traffic_alpha") != std::string::npos ||
-                  owner.find("traffic_beta") != std::string::npos;
-              if (selected_from.empty() ||
-                  (is_mission && !selected_is_mission) ||
+              const bool is_showcase_traffic = owner.find("traffic_alpha") != std::string::npos ||
+                                               owner.find("traffic_beta") != std::string::npos;
+              if (selected_from.empty() || (is_mission && !selected_is_mission) ||
                   (is_showcase_traffic && !selected_is_showcase_traffic))
               {
                 selected_from = route.first;
@@ -459,7 +493,8 @@ private:
             }
             return;
           }
-          if ((had_block || had_visible_block) && stations_.find(previous_from) != stations_.end() &&
+          if ((had_block || had_visible_block) &&
+              stations_.find(previous_from) != stations_.end() &&
               stations_.find(previous_to) != stations_.end())
           {
             traffic_reopen_from_ = previous_from;
@@ -480,7 +515,8 @@ private:
     events_request_pending_ = true;
     events_client_->async_send_request(
         request,
-        [this](rclcpp::Client<robot_interfaces_mission::srv::ListMissionEvents>::SharedFuture future)
+        [this](
+            rclcpp::Client<robot_interfaces_mission::srv::ListMissionEvents>::SharedFuture future)
         {
           events_request_pending_ = false;
           const auto response = future.get();
@@ -498,7 +534,8 @@ private:
                 i < response->states.size() && response->states[i] == "OBSTACLE_CLEARED")
             {
               obstacle_clear_visible_until_s_ = now().seconds() + kShowcaseReviewHoldSeconds;
-              // Keep the red obstacle visible as review evidence after clear; safety state is unchanged.
+              // Keep the red obstacle visible as review evidence after clear; safety state is
+              // unchanged.
               obstacle_block_visible_until_s_ = std::max(
                   obstacle_block_visible_until_s_, now().seconds() + kShowcaseReviewHoldSeconds);
             }
@@ -529,11 +566,13 @@ private:
     {
       return;
     }
-    auto request = std::make_shared<robot_interfaces_mission::srv::DetectTrafficDeadlock::Request>();
+    auto request =
+        std::make_shared<robot_interfaces_mission::srv::DetectTrafficDeadlock::Request>();
     deadlock_request_pending_ = true;
     deadlock_client_->async_send_request(
         request,
-        [this](rclcpp::Client<robot_interfaces_mission::srv::DetectTrafficDeadlock>::SharedFuture future)
+        [this](rclcpp::Client<robot_interfaces_mission::srv::DetectTrafficDeadlock>::SharedFuture
+                   future)
         {
           deadlock_request_pending_ = false;
           const auto response = future.get();
@@ -563,13 +602,13 @@ private:
     const Pose2D waiting_pose{-3.35, -0.45, 0.0};
     if (payload_loaded_ && have_robot_pose_)
     {
-      const double elapsed = payload_load_started_s_ > 0.0 ? now().seconds() - payload_load_started_s_ : 999.0;
+      const double elapsed =
+          payload_load_started_s_ > 0.0 ? now().seconds() - payload_load_started_s_ : 999.0;
       if (elapsed < 2.0)
       {
         payload_display_pose_ = {waiting_pose.x, waiting_pose.y, 0.18, waiting_pose.yaw};
-        SendPose(
-            "payload_box_waiting",
-            Pose(payload_display_pose_.x, payload_display_pose_.y, payload_display_pose_.z, payload_display_pose_.yaw));
+        SendPose("payload_box_waiting", Pose(payload_display_pose_.x, payload_display_pose_.y,
+                                             payload_display_pose_.z, payload_display_pose_.yaw));
         SendPose("payload_lock_indicator", HiddenPose());
         return;
       }
@@ -577,20 +616,17 @@ private:
       {
         const double ratio = (elapsed - 2.0) / 3.0;
         payload_display_pose_ = {
-            Lerp(waiting_pose.x, robot_pose_.x, ratio),
-            Lerp(waiting_pose.y, robot_pose_.y, ratio),
+            Lerp(waiting_pose.x, robot_pose_.x, ratio), Lerp(waiting_pose.y, robot_pose_.y, ratio),
             Lerp(0.18, 0.78, ratio) + 0.08 * std::sin(ratio * 3.14159265358979323846),
             robot_pose_.yaw};
-        SendPose(
-            "payload_box_waiting",
-            Pose(payload_display_pose_.x, payload_display_pose_.y, payload_display_pose_.z, payload_display_pose_.yaw));
+        SendPose("payload_box_waiting", Pose(payload_display_pose_.x, payload_display_pose_.y,
+                                             payload_display_pose_.z, payload_display_pose_.yaw));
         SendPose("payload_lock_indicator", HiddenPose());
         return;
       }
       payload_display_pose_ = {robot_pose_.x, robot_pose_.y, 0.78, robot_pose_.yaw};
-      SendPose(
-          "payload_box_waiting",
-          Pose(payload_display_pose_.x, payload_display_pose_.y, payload_display_pose_.z, payload_display_pose_.yaw));
+      SendPose("payload_box_waiting", Pose(payload_display_pose_.x, payload_display_pose_.y,
+                                           payload_display_pose_.z, payload_display_pose_.yaw));
       SendPose("payload_lock_indicator", Pose(robot_pose_.x, robot_pose_.y, 1.08, robot_pose_.yaw));
       return;
     }
@@ -601,23 +637,20 @@ private:
       if (elapsed < 2.5 && have_robot_pose_)
       {
         const double ratio = elapsed / 2.5;
-        payload_display_pose_ = {
-            Lerp(robot_pose_.x, payload_delivered_pose_.x, ratio),
-            Lerp(robot_pose_.y, payload_delivered_pose_.y, ratio),
-            Lerp(0.78, 0.18, ratio),
-            payload_delivered_pose_.yaw};
+        payload_display_pose_ = {Lerp(robot_pose_.x, payload_delivered_pose_.x, ratio),
+                                 Lerp(robot_pose_.y, payload_delivered_pose_.y, ratio),
+                                 Lerp(0.78, 0.18, ratio), payload_delivered_pose_.yaw};
       }
       else
       {
-        payload_display_pose_ = {
-            payload_delivered_pose_.x, payload_delivered_pose_.y, 0.18, payload_delivered_pose_.yaw};
+        payload_display_pose_ = {payload_delivered_pose_.x, payload_delivered_pose_.y, 0.18,
+                                 payload_delivered_pose_.yaw};
       }
-      SendPose(
-          "payload_box_waiting",
-          Pose(payload_display_pose_.x, payload_display_pose_.y, payload_display_pose_.z, payload_display_pose_.yaw));
-      SendPose(
-          "payload_lock_indicator",
-          Pose(payload_display_pose_.x, payload_display_pose_.y, payload_display_pose_.z + 0.74, payload_display_pose_.yaw));
+      SendPose("payload_box_waiting", Pose(payload_display_pose_.x, payload_display_pose_.y,
+                                           payload_display_pose_.z, payload_display_pose_.yaw));
+      SendPose("payload_lock_indicator",
+               Pose(payload_display_pose_.x, payload_display_pose_.y,
+                    payload_display_pose_.z + 0.74, payload_display_pose_.yaw));
       return;
     }
     payload_display_pose_ = {waiting_pose.x, waiting_pose.y, 0.18, waiting_pose.yaw};
@@ -685,9 +718,9 @@ private:
     {
       HideLabel("label_docking_retry_status");
     }
-    SendPose(
-        "opportunity_charge_beacon",
-        Pose(-3.55, -3.42, now().seconds() < opportunity_charge_visible_until_s_ ? 1.02 : -2.0, 0.0));
+    SendPose("opportunity_charge_beacon",
+             Pose(-3.55, -3.42, now().seconds() < opportunity_charge_visible_until_s_ ? 1.02 : -2.0,
+                  0.0));
     if (now().seconds() < opportunity_charge_visible_until_s_)
     {
       SendLabelPose("label_opportunity_charge_status", -3.55, -3.42, 1.38, 0.0);
@@ -721,12 +754,10 @@ private:
       HideLabel("label_operator_confirmation_status");
       return;
     }
-    SendPose(
-        "operator_confirmation_panel",
-        Pose(station->second.x + 0.38, station->second.y + 0.38, 0.46, station->second.yaw));
-    SendLabelPose(
-        "label_operator_confirmation_status", station->second.x + 0.38,
-        station->second.y + 0.38, 0.96, station->second.yaw);
+    SendPose("operator_confirmation_panel",
+             Pose(station->second.x + 0.38, station->second.y + 0.38, 0.46, station->second.yaw));
+    SendLabelPose("label_operator_confirmation_status", station->second.x + 0.38,
+                  station->second.y + 0.38, 0.96, station->second.yaw);
   }
 
   void UpdateLocalizationPose()
@@ -754,7 +785,8 @@ private:
     {
       SendPose("traffic_route_block_barrier", HiddenPose());
       HideLabel("label_traffic_block_status");
-      SendPose("traffic_deadlock_warning_beacon", Pose(0.0, 0.0, deadlock_active_ ? 1.1 : -2.0, 0.0));
+      SendPose("traffic_deadlock_warning_beacon",
+               Pose(0.0, 0.0, deadlock_active_ ? 1.1 : -2.0, 0.0));
       if (deadlock_active_)
       {
         SendLabelPose("label_traffic_deadlock_status", 0.0, 0.0, 1.46, 0.0);
@@ -859,7 +891,8 @@ private:
       SendPose("speed_limit_restored_beacon", HiddenPose());
       HideLabel("label_speed_restored_status");
     }
-    const bool show_obstacle = obstacle_blocked_ || now().seconds() < obstacle_block_visible_until_s_;
+    const bool show_obstacle =
+        obstacle_blocked_ || now().seconds() < obstacle_block_visible_until_s_;
     if (show_obstacle && have_robot_pose_)
     {
       const double x = robot_pose_.x + std::cos(robot_pose_.yaw) * 0.65;
@@ -975,7 +1008,8 @@ private:
     proposed_pose.y = robot_pose_.y + dy / distance * robot2_min_separation_m_;
     proposed_pose.x = std::clamp(proposed_pose.x, -4.35, 4.35);
     proposed_pose.y = std::clamp(proposed_pose.y, -4.35, 4.35);
-    proposed_pose.yaw = std::atan2(target_pose.y - proposed_pose.y, target_pose.x - proposed_pose.x);
+    proposed_pose.yaw =
+        std::atan2(target_pose.y - proposed_pose.y, target_pose.x - proposed_pose.x);
     return proposed_pose;
   }
 
@@ -987,21 +1021,20 @@ private:
     request->pose = pose;
     set_pose_client_->async_send_request(
         request,
-        [this, entity_name](rclcpp::Client<ros_gz_interfaces::srv::SetEntityPose>::SharedFuture future)
+        [this,
+         entity_name](rclcpp::Client<ros_gz_interfaces::srv::SetEntityPose>::SharedFuture future)
         {
           const auto response = future.get();
           if (!response->success)
           {
-            RCLCPP_WARN_THROTTLE(
-                get_logger(), *get_clock(), 5000, "failed to set Gazebo pose for %s",
-                entity_name.c_str());
+            RCLCPP_WARN_THROTTLE(get_logger(), *get_clock(), 5000,
+                                 "failed to set Gazebo pose for %s", entity_name.c_str());
           }
         });
   }
 
-  void SendLabelPose(
-      const std::string &entity_name, const double x, const double y, const double z,
-      const double yaw)
+  void SendLabelPose(const std::string &entity_name, const double x, const double y, const double z,
+                     const double yaw)
   {
     if (!labels_enabled_)
     {
@@ -1012,13 +1045,19 @@ private:
     SendPose(entity_name, Pose(x, y, z, label_yaw_rad_));
   }
 
-  void HideLabel(const std::string &entity_name) { SendPose(entity_name, HiddenPose()); }
+  void HideLabel(const std::string &entity_name)
+  {
+    SendPose(entity_name, HiddenPose());
+  }
 
   LabelPose PayloadLabelPose() const
   {
-    return {
-        "label_payload", "PAYLOAD", payload_display_pose_.x, payload_display_pose_.y,
-        payload_display_pose_.z + 1.02, 0.0};
+    return {"label_payload",
+            "PAYLOAD",
+            payload_display_pose_.x,
+            payload_display_pose_.y,
+            payload_display_pose_.z + 1.02,
+            0.0};
   }
 
   std::vector<LabelPose> BuildObjectLabels() const
@@ -1126,15 +1165,19 @@ private:
   rclcpp::TimerBase::SharedPtr timer_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_subscription_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr robot2_odom_subscription_;
-  rclcpp::Subscription<robot_interfaces_facility::msg::PayloadState>::SharedPtr payload_subscription_;
-  rclcpp::Subscription<robot_interfaces_navigation::msg::LocalizationHealth>::SharedPtr localization_subscription_;
-  rclcpp::Subscription<robot_interfaces_navigation::msg::SafetyState>::SharedPtr safety_subscription_;
+  rclcpp::Subscription<robot_interfaces_facility::msg::PayloadState>::SharedPtr
+      payload_subscription_;
+  rclcpp::Subscription<robot_interfaces_navigation::msg::LocalizationHealth>::SharedPtr
+      localization_subscription_;
+  rclcpp::Subscription<robot_interfaces_navigation::msg::SafetyState>::SharedPtr
+      safety_subscription_;
   rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr manual_takeover_subscription_;
   rclcpp::Client<ros_gz_interfaces::srv::SetEntityPose>::SharedPtr set_pose_client_;
   rclcpp::Client<robot_interfaces_facility::srv::GetDoorState>::SharedPtr door_client_;
   rclcpp::Client<robot_interfaces_mission::srv::GetDockState>::SharedPtr dock_client_;
   rclcpp::Client<robot_interfaces_facility::srv::GetLiftState>::SharedPtr lift_client_;
-  rclcpp::Client<robot_interfaces_facility::srv::GetPendingConfirmations>::SharedPtr pending_client_;
+  rclcpp::Client<robot_interfaces_facility::srv::GetPendingConfirmations>::SharedPtr
+      pending_client_;
   rclcpp::Client<robot_interfaces_fleet::srv::ListFleetRobots>::SharedPtr fleet_client_;
   rclcpp::Client<robot_interfaces_mission::srv::ListMissionEvents>::SharedPtr events_client_;
   rclcpp::Client<robot_interfaces_mission::srv::ListTrafficReservations>::SharedPtr traffic_client_;

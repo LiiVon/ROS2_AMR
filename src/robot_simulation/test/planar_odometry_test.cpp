@@ -17,8 +17,8 @@ namespace robot_simulation
   namespace
   {
 
-    geometry_msgs::msg::Quaternion QuaternionFromRpy(
-        const double roll, const double pitch, const double yaw)
+    geometry_msgs::msg::Quaternion QuaternionFromRpy(const double roll, const double pitch,
+                                                     const double yaw)
     {
       tf2::Quaternion quaternion;
       quaternion.setRPY(roll, pitch, yaw);
@@ -52,9 +52,8 @@ namespace robot_simulation
       EXPECT_DOUBLE_EQ(output.pose.covariance[0], input.pose.covariance[0]);
       EXPECT_DOUBLE_EQ(output.twist.twist.linear.x, input.twist.twist.linear.x);
 
-      tf2::Quaternion projected(
-          output.pose.pose.orientation.x, output.pose.pose.orientation.y,
-          output.pose.pose.orientation.z, output.pose.pose.orientation.w);
+      tf2::Quaternion projected(output.pose.pose.orientation.x, output.pose.pose.orientation.y,
+                                output.pose.pose.orientation.z, output.pose.pose.orientation.w);
       double roll = 0.0;
       double pitch = 0.0;
       double yaw = 0.0;
@@ -76,5 +75,5 @@ namespace robot_simulation
       EXPECT_DOUBLE_EQ(output.pose.pose.orientation.w, 1.0);
     }
 
-  } // namespace
-} // namespace robot_simulation
+  }  // namespace
+}  // namespace robot_simulation

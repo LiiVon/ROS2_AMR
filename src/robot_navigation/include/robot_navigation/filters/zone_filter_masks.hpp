@@ -72,8 +72,8 @@ namespace robot_navigation
    * @param zones 元素列表
    * @return 计算结果。
    */
-  ZoneFilterMaskGrid BuildZoneFilterMaskGrid(
-      const OccupancyMapInfo &map_info, const std::vector<MapZone> &zones);
+  ZoneFilterMaskGrid BuildZoneFilterMaskGrid(const OccupancyMapInfo &map_info,
+                                             const std::vector<MapZone> &zones);
   /**
    * @brief WriteZoneFilterMaskAssets。
    * @param map_info 参数
@@ -81,8 +81,8 @@ namespace robot_navigation
    * @param output_dir 参数
    * @return 计算结果。
    */
-  ZoneFilterExportSummary WriteZoneFilterMaskAssets(
-      const OccupancyMapInfo &map_info, const ZoneFilterMaskGrid &grid,
-      const std::filesystem::path &output_dir);
+  ZoneFilterExportSummary WriteZoneFilterMaskAssets(const OccupancyMapInfo &map_info,
+                                                    const ZoneFilterMaskGrid &grid,
+                                                    const std::filesystem::path &output_dir);
 
-} // namespace robot_navigation
+}  // namespace robot_navigation

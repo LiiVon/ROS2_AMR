@@ -68,4 +68,4 @@ namespace robot_navigation
    */
   std::optional<MapInfo> LoadMapInfo(const std::filesystem::path &yaml_path);
 
-} // namespace robot_navigation
+}  // namespace robot_navigation

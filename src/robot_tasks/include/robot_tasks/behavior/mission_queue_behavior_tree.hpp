@@ -12,36 +12,39 @@
 
 #include "robot_tasks/model/mission_queue.hpp"
 
-namespace robot_tasks {
+namespace robot_tasks
+{
 
-/**
- * @brief MissionQueueBehaviorTreeInput 数据结构定义
- */
-struct MissionQueueBehaviorTreeInput {
-  std::vector<QueuedMission> queue;
-  std::unordered_set<std::string> paused_order_ids;
-};
+  /**
+   * @brief MissionQueueBehaviorTreeInput 数据结构定义
+   */
+  struct MissionQueueBehaviorTreeInput
+  {
+    std::vector<QueuedMission> queue;
+    std::unordered_set<std::string> paused_order_ids;
+  };
 
-/**
- * @brief 任务队列行为树结果（MissionQueueBehaviorTreeResult）
- */
-struct MissionQueueBehaviorTreeResult {
-  bool success = false;
-  std::string branch;
-  MissionQueueDispatchResult dispatch;
-};
+  /**
+   * @brief 任务队列行为树结果（MissionQueueBehaviorTreeResult）
+   */
+  struct MissionQueueBehaviorTreeResult
+  {
+    bool success = false;
+    std::string branch;
+    MissionQueueDispatchResult dispatch;
+  };
 
-/**
- * @brief DefaultMissionQueueBehaviorTreeXml。
- * @return 描述性字符串。
- */
-std::string DefaultMissionQueueBehaviorTreeXml();
-/**
- * @brief 周期推进任务队列行为树。
- * @param input 参数
- * @return 计算结果。
- */
-MissionQueueBehaviorTreeResult TickMissionQueueBehaviorTree(
-    const MissionQueueBehaviorTreeInput& input);
+  /**
+   * @brief DefaultMissionQueueBehaviorTreeXml。
+   * @return 描述性字符串。
+   */
+  std::string DefaultMissionQueueBehaviorTreeXml();
+  /**
+   * @brief 周期推进任务队列行为树。
+   * @param input 参数
+   * @return 计算结果。
+   */
+  MissionQueueBehaviorTreeResult
+  TickMissionQueueBehaviorTree(const MissionQueueBehaviorTreeInput &input);
 
 }  // namespace robot_tasks

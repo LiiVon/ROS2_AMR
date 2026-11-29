@@ -22,7 +22,9 @@ namespace topics = robot_utils::topics;
 class LaserFilterNode final : public rclcpp::Node
 {
 public:
-  LaserFilterNode() : Node("laser_filter_node"), diagnostics_(this)
+  LaserFilterNode()
+      : Node("laser_filter_node"),
+        diagnostics_(this)
   {
     input_topic_ = declare_parameter<std::string>("input_topic", topics::kSimScan);
     output_topic_ = declare_parameter<std::string>("output_topic", topics::kScan);
@@ -35,17 +37,23 @@ public:
     invalid_range_as_inf_ = declare_parameter<bool>("invalid_range_as_inf", true);
     enable_builtin_filter_ = declare_parameter<bool>("enable_builtin_filter", true);
     subscription_ = create_subscription<sensor_msgs::msg::LaserScan>(
-        input_topic_, 10, [this](sensor_msgs::msg::LaserScan::SharedPtr msg)
-        { Filter(*msg); });
+        input_topic_, 10,
+        [this](sensor_msgs::msg::LaserScan::SharedPtr msg)
+        {
+          Filter(*msg);
+        });
     publisher_ = create_publisher<sensor_msgs::msg::LaserScan>(output_topic_, 10);
     diagnostics_.setHardwareID(frame_id_);
-    diagnostics_.add("laser_filter", [this](diagnostic_updater::DiagnosticStatusWrapper &stat)
+    diagnostics_.add("laser_filter",
+                     [this](diagnostic_updater::DiagnosticStatusWrapper &stat)
                      {
-      stat.summary(diagnostic_msgs::msg::DiagnosticStatus::OK, "scan normalized");
-      stat.add("input_topic", input_topic_);
-      stat.add("output_topic", output_topic_);
-      stat.add("invalid_ranges", last_invalid_count_);
-      stat.add("builtin_filter_enabled", enable_builtin_filter_ ? "true" : "false"); });
+                       stat.summary(diagnostic_msgs::msg::DiagnosticStatus::OK, "scan normalized");
+                       stat.add("input_topic", input_topic_);
+                       stat.add("output_topic", output_topic_);
+                       stat.add("invalid_ranges", last_invalid_count_);
+                       stat.add("builtin_filter_enabled",
+                                enable_builtin_filter_ ? "true" : "false");
+                     });
   }
 
 private:

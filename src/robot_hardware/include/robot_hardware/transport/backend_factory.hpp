@@ -15,11 +15,9 @@
 namespace robot_hardware::transport
 {
 
-    // 创建底盘通信后端。
-    // 支持的类型：mock、serial、udp。
-    // 不支持的类型会抛出 std::invalid_argument。
-    std::unique_ptr<Backend> CreateBackend(
-        const std::string &backend,
-        const BackendConfig &config);
+  // 创建底盘通信后端。
+  // 支持的类型：mock、serial、udp。
+  // 不支持的类型会抛出 std::invalid_argument。
+  std::unique_ptr<Backend> CreateBackend(const std::string &backend, const BackendConfig &config);
 
-} // namespace robot_hardware
+}  // namespace robot_hardware::transport

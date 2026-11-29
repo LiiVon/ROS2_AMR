@@ -26,7 +26,8 @@ using namespace std::chrono_literals;
 class ExperimentRunnerNode final : public rclcpp::Node
 {
 public:
-  ExperimentRunnerNode() : Node("experiment_runner_node")
+  ExperimentRunnerNode()
+      : Node("experiment_runner_node")
   {
     output_csv_ = declare_parameter<std::string>("output_csv", "experiment_results.csv");
     output_json_ = declare_parameter<std::string>("output_json", "");
@@ -39,32 +40,44 @@ public:
     {
       throw std::runtime_error("failed to open experiment output: " + output_csv_);
     }
-    csv_ << "stamp,controller,lateral_error,heading_error,target_speed,actual_speed,nearest_path_index\n";
+    csv_
+        << "stamp,controller,lateral_error,heading_error,target_speed,actual_speed,nearest_path_index\n";
     tracking_subscription_ = create_subscription<robot_interfaces_core::msg::TrackingError>(
         topics::kTrackingError, 50,
         [this](robot_interfaces_core::msg::TrackingError::SharedPtr msg)
-        { OnTrackingError(*msg); });
+        {
+          OnTrackingError(*msg);
+        });
     // 里程必须来自真实位姿变化，不能用“误差累加”冒充。
     odom_subscription_ = create_subscription<nav_msgs::msg::Odometry>(
-        odom_topic_, 20, [this](nav_msgs::msg::Odometry::SharedPtr msg)
+        odom_topic_, 20,
+        [this](nav_msgs::msg::Odometry::SharedPtr msg)
         {
           const double x = msg->pose.pose.position.x;
           const double y = msg->pose.pose.position.y;
-          if (samples_ == 0) {
+          if (samples_ == 0)
+          {
             last_odom_x_ = x;
             last_odom_y_ = y;
             return;
           }
           travelled_distance_m_ += std::hypot(x - last_odom_x_, y - last_odom_y_);
           last_odom_x_ = x;
-          last_odom_y_ = y; });
+          last_odom_y_ = y;
+        });
     stats_publisher_ = create_publisher<robot_interfaces_core::msg::NavigationStatistics>(
         topics::kExperimentStatistics, 10);
-    timer_ = create_wall_timer(1s, [this]()
-                               { PublishStatistics(); });
+    timer_ = create_wall_timer(1s,
+                               [this]()
+                               {
+                                 PublishStatistics();
+                               });
   }
 
-  ~ExperimentRunnerNode() override { WriteJsonReport(); }
+  ~ExperimentRunnerNode() override
+  {
+    WriteJsonReport();
+  }
 
 private:
   double RunDurationSeconds() const
@@ -111,12 +124,8 @@ private:
     last_nearest_path_index_ = error.nearest_path_index;
     sum_abs_lateral_error_ += std::abs(error.lateral_error);
     sum_abs_heading_error_ += std::abs(error.heading_error);
-    csv_ << last_stamp_sec_ << ','
-         << last_controller_name_ << ','
-         << error.lateral_error << ','
-         << error.heading_error << ','
-         << error.target_speed << ','
-         << error.actual_speed << ','
+    csv_ << last_stamp_sec_ << ',' << last_controller_name_ << ',' << error.lateral_error << ','
+         << error.heading_error << ',' << error.target_speed << ',' << error.actual_speed << ','
          << error.nearest_path_index << '\n';
   }
 
@@ -127,17 +136,17 @@ private:
     // 本节点跟踪的是“一次控制器运行”：有采样才计一次目标，
     // 之前的实现把误差消息条数当目标数、把误差和当里程，指标完全失真。
     const bool has_run = samples_ > 0;
-    const double duration =
-        has_run && first_stamp_sec_ >= 0.0 ? std::max(0.0, last_stamp_sec_ - first_stamp_sec_) : 0.0;
+    const double duration = has_run && first_stamp_sec_ >= 0.0
+                                ? std::max(0.0, last_stamp_sec_ - first_stamp_sec_)
+                                : 0.0;
     stats.total_goals = has_run ? 1 : 0;
     stats.succeeded_goals = has_run ? 1 : 0;
     stats.failed_goals = 0;
     stats.success_rate = has_run ? 1.0 : 0.0;
     stats.total_distance_m = travelled_distance_m_;
     stats.last_navigation_time_s = duration;
-    stats.mean_navigation_time_s = stats.succeeded_goals == 0
-                                       ? 0.0
-                                       : stats.last_navigation_time_s / stats.succeeded_goals;
+    stats.mean_navigation_time_s =
+        stats.succeeded_goals == 0 ? 0.0 : stats.last_navigation_time_s / stats.succeeded_goals;
     stats.recovery_count = 0;
     stats_publisher_->publish(stats);
   }
@@ -156,22 +165,23 @@ private:
     }
     const double mean_lateral = samples_ == 0 ? 0.0 : sum_abs_lateral_error_ / samples_;
     const double mean_heading = samples_ == 0 ? 0.0 : sum_abs_heading_error_ / samples_;
-    json << "{\n"
-         << "  \"scenario_name\": \"" << JsonEscape(scenario_name_) << "\",\n"
-         << "  \"controller_name\": \"" << JsonEscape(last_controller_name_) << "\",\n"
-         << "  \"path_file\": \"" << JsonEscape(path_file_) << "\",\n"
-         << "  \"output_csv\": \"" << JsonEscape(output_csv_) << "\",\n"
-         << "  \"samples\": " << samples_ << ",\n"
-         << "  \"last_stamp_sec\": " << last_stamp_sec_ << ",\n"
-         << "  \"mean_abs_lateral_error\": " << mean_lateral << ",\n"
-         << "  \"mean_abs_heading_error\": " << mean_heading << ",\n"
-         << "  \"sum_abs_lateral_error\": " << sum_abs_lateral_error_ << ",\n"
-         << "  \"sum_abs_heading_error\": " << sum_abs_heading_error_ << ",\n"
-         << "  \"travelled_distance_m\": " << travelled_distance_m_ << ",\n"
-         << "  \"run_duration_s\": " << RunDurationSeconds() << ",\n"
-         << "  \"last_nearest_path_index\": " << last_nearest_path_index_ << ",\n"
-         << "  \"interface_chain\": \"reference_path -> tracking_controller -> tracking_cmd_vel -> cmd_vel_mux -> cmd_vel -> odom -> tracking_error\"\n"
-         << "}\n";
+    json
+        << "{\n"
+        << "  \"scenario_name\": \"" << JsonEscape(scenario_name_) << "\",\n"
+        << "  \"controller_name\": \"" << JsonEscape(last_controller_name_) << "\",\n"
+        << "  \"path_file\": \"" << JsonEscape(path_file_) << "\",\n"
+        << "  \"output_csv\": \"" << JsonEscape(output_csv_) << "\",\n"
+        << "  \"samples\": " << samples_ << ",\n"
+        << "  \"last_stamp_sec\": " << last_stamp_sec_ << ",\n"
+        << "  \"mean_abs_lateral_error\": " << mean_lateral << ",\n"
+        << "  \"mean_abs_heading_error\": " << mean_heading << ",\n"
+        << "  \"sum_abs_lateral_error\": " << sum_abs_lateral_error_ << ",\n"
+        << "  \"sum_abs_heading_error\": " << sum_abs_heading_error_ << ",\n"
+        << "  \"travelled_distance_m\": " << travelled_distance_m_ << ",\n"
+        << "  \"run_duration_s\": " << RunDurationSeconds() << ",\n"
+        << "  \"last_nearest_path_index\": " << last_nearest_path_index_ << ",\n"
+        << "  \"interface_chain\": \"reference_path -> tracking_controller -> tracking_cmd_vel -> cmd_vel_mux -> cmd_vel -> odom -> tracking_error\"\n"
+        << "}\n";
   }
 
   std::string output_csv_;

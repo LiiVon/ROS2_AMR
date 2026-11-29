@@ -8,81 +8,81 @@
 
 namespace robot_hardware::transport
 {
-    using protocol::Command;
+  using protocol::Command;
 
-    std::string MockBackend::Name() const
-    {
-        return "mock";
-    }
+  std::string MockBackend::Name() const
+  {
+    return "mock";
+  }
 
-    BackendKind MockBackend::Kind() const
-    {
-        return BackendKind::kMock;
-    }
+  BackendKind MockBackend::Kind() const
+  {
+    return BackendKind::kMock;
+  }
 
-    bool MockBackend::Open(std::string *error)
+  bool MockBackend::Open(std::string *error)
+  {
+    open_ = true;
+    if (error)
     {
-        open_ = true;
-        if (error)
-        {
-            *error = "";
-        }
-        return true;
+      *error = "";
     }
+    return true;
+  }
 
-    void MockBackend::Close()
-    {
-        open_ = false;
-    }
+  void MockBackend::Close()
+  {
+    open_ = false;
+  }
 
-    bool MockBackend::IsOpen() const
-    {
-        return open_;
-    }
+  bool MockBackend::IsOpen() const
+  {
+    return open_;
+  }
 
-    bool MockBackend::WriteCommand(const Command &command, std::string *error)
+  bool MockBackend::WriteCommand(const Command &command, std::string *error)
+  {
+    last_command_ = command;
+    if (!open_)
     {
-        last_command_ = command;
-        if (!open_)
-        {
-            if (error)
-            {
-                *error = "MockBackend is not open.";
-            }
-            return false;
-        }
-        return open_;
+      if (error)
+      {
+        *error = "MockBackend is not open.";
+      }
+      return false;
     }
+    return open_;
+  }
 
-    bool MockBackend::WriteRawFrame(const std::vector<std::uint8_t> &frame, std::string *error)
+  bool MockBackend::WriteRawFrame(const std::vector<std::uint8_t> &frame, std::string *error)
+  {
+    if (!open_)
     {
-        if (!open_)
-        {
-            if (error)
-            {
-                *error = "MockBackend is not open.";
-            }
-            return false;
-        }
-        (void)frame;
-        return true;
+      if (error)
+      {
+        *error = "MockBackend is not open.";
+      }
+      return false;
     }
+    (void)frame;
+    return true;
+  }
 
-    std::optional<std::string> MockBackend::Read(std::string *error)
+  std::optional<std::string> MockBackend::Read(std::string *error)
+  {
+    if (!open_)
     {
-        if (!open_)
-        {
-            if (error)
-            {
-                *error = "MockBackend is not open.";
-            }
-            return std::nullopt;
-        }
-        return std::optional<std::string>("Mock data");
+      if (error)
+      {
+        *error = "MockBackend is not open.";
+      }
+      return std::nullopt;
     }
+    return std::optional<std::string>("Mock data");
+  }
 
-    Command MockBackend::LastCommand() const
-    {
-        return last_command_;
-    }
-}
+  Command MockBackend::LastCommand() const
+  {
+    return last_command_;
+  }
+}  // namespace robot_hardware::transport

@@ -263,6 +263,14 @@ src/
 
 源码注释采用 Doxygen 风格（`@file` / `@brief` / `@details` / `@param` / `@return`）
 
+C++ 代码风格由仓库根 `.clang-format` 统一：**Allman 大括号 + 2 空格缩进 + 行宽 100 +
+Doxygen 注释保留**；全量格式化执行 `tools/format_cpp.sh`（幂等，含 `.inc` 类片段）：
+
+```bash
+clang-format -i <文件>        # 单文件
+tools/format_cpp.sh           # 全仓库
+```
+
 ## 10. 文档索引
 
 | 文档 | 内容 |
@@ -273,5 +281,6 @@ src/
 | `docs/robot_hardware零基础教学.md` | 从底盘/运动学/协议到 `robot_hardware` 代码逐行的零基础教程 |
 | `docs/学习顺序.md` | 逐包学习/复刻顺序与复刻时必须遵守的硬约束 |
 | `docs/学习记录.md` | 逐包学习进度看板、每次学习记录（目标/结论/验证/卡点）与跨会话待回查清单 |
+| `docs/项目全景与面试手册.md` | 全项目架构、运行时序、难点/亮点/取舍、端到端链路与 32 问面试 Q&A（不读代码先建立心智模型） |
 | 各包 `README.md` | 该包职责、分层表、接口、启动方式、约束与测试 |
 

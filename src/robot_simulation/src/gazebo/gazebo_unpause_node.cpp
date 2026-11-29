@@ -14,10 +14,10 @@
 class GazeboUnpauseNode final : public rclcpp::Node
 {
 public:
-  GazeboUnpauseNode() : Node("gazebo_unpause_node")
+  GazeboUnpauseNode()
+      : Node("gazebo_unpause_node")
   {
-    service_name_ =
-        declare_parameter<std::string>("service_name", "/world/indoor_room/control");
+    service_name_ = declare_parameter<std::string>("service_name", "/world/indoor_room/control");
     max_attempts_ = declare_parameter<int>("max_attempts", 30);
     retry_period_s_ = declare_parameter<double>("retry_period_s", 0.5);
 
@@ -31,11 +31,12 @@ public:
     }
 
     client_ = create_client<ros_gz_interfaces::srv::ControlWorld>(service_name_);
-    timer_ = create_wall_timer(
-        std::chrono::duration_cast<std::chrono::nanoseconds>(
-            std::chrono::duration<double>(retry_period_s_)),
-        [this]()
-        { TryUnpause(); });
+    timer_ = create_wall_timer(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                   std::chrono::duration<double>(retry_period_s_)),
+                               [this]()
+                               {
+                                 TryUnpause();
+                               });
   }
 
 private:
@@ -51,9 +52,8 @@ private:
     {
       if (attempts_ >= max_attempts_)
       {
-        RCLCPP_WARN(
-            get_logger(), "Gazebo control service [%s] was not available after %d attempts",
-            service_name_.c_str(), attempts_);
+        RCLCPP_WARN(get_logger(), "Gazebo control service [%s] was not available after %d attempts",
+                    service_name_.c_str(), attempts_);
         rclcpp::shutdown();
       }
       return;
@@ -77,8 +77,8 @@ private:
 
           if (attempts_ >= max_attempts_)
           {
-            RCLCPP_WARN(
-                get_logger(), "Gazebo world unpause did not succeed after %d attempts", attempts_);
+            RCLCPP_WARN(get_logger(), "Gazebo world unpause did not succeed after %d attempts",
+                        attempts_);
             rclcpp::shutdown();
           }
         });

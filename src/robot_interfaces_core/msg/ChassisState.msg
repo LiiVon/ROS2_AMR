@@ -1,7 +1,8 @@
 # @file ChassisState.msg
 # @brief 底盘状态：链路连接、运动学模型、速度与电池等实时快照，由底盘驱动节点发布。
 # @details 所属包：robot_interfaces_core
-#
+# 将底盘硬件的运行状态统一转换成 ROS2 世界中的标准数据，供其他节点使用。
+
 std_msgs/Header header  # 时间戳与坐标系（frame_id 一般为 base_footprint 或 odom）
 string backend  # 当前通信后端：mock / serial / udp
 string kinematics_model  # 当前运动学模型：diff_drive / mecanum

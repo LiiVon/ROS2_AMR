@@ -33,7 +33,8 @@ using namespace std::chrono_literals;
 class MapManagerNode final : public rclcpp::Node
 {
 public:
-  MapManagerNode() : Node("map_manager_node")
+  MapManagerNode()
+      : Node("map_manager_node")
   {
     const auto default_maps_dir =
         std::filesystem::path(ament_index_cpp::get_package_share_directory("robot_navigation")) /
@@ -41,8 +42,7 @@ public:
     const auto default_zones_file =
         std::filesystem::path(ament_index_cpp::get_package_share_directory("robot_navigation")) /
         "config" / "map_zones.yaml";
-    maps_directory_ =
-        declare_parameter<std::string>("maps_directory", default_maps_dir.string());
+    maps_directory_ = declare_parameter<std::string>("maps_directory", default_maps_dir.string());
     zones_file_ = declare_parameter<std::string>("zones_file", default_zones_file.string());
     active_map_ = declare_parameter<std::string>("active_map", "indoor_room");
     publish_period_ms_ = declare_parameter<int>("publish_period_ms", 1000);
@@ -50,7 +50,8 @@ public:
 
     catalog_ = std::make_unique<robot_navigation::MapCatalog>(maps_directory_);
     zone_catalog_ = std::make_unique<robot_navigation::ZoneCatalog>(zones_file_);
-    state_publisher_ = create_publisher<robot_interfaces_core::msg::RobotState>(topics::kNavigationMapState, 10);
+    state_publisher_ =
+        create_publisher<robot_interfaces_core::msg::RobotState>(topics::kNavigationMapState, 10);
     catalog_publisher_ = create_publisher<std_msgs::msg::String>(topics::kNavigationMapCatalog, 10);
     zones_publisher_ = create_publisher<std_msgs::msg::String>(topics::kNavigationMapZones, 10);
     list_maps_service_ = create_service<robot_interfaces_navigation::srv::ListMaps>(
@@ -62,38 +63,44 @@ public:
         });
     set_active_map_service_ = create_service<robot_interfaces_navigation::srv::SetActiveMap>(
         "/navigation/set_active_map",
-        [this](const std::shared_ptr<robot_interfaces_navigation::srv::SetActiveMap::Request> request,
-               std::shared_ptr<robot_interfaces_navigation::srv::SetActiveMap::Response> response)
+        [this](
+            const std::shared_ptr<robot_interfaces_navigation::srv::SetActiveMap::Request> request,
+            std::shared_ptr<robot_interfaces_navigation::srv::SetActiveMap::Response> response)
         {
           HandleSetActiveMap(request->name, response);
         });
     list_zones_service_ = create_service<robot_interfaces_navigation::srv::ListMapZones>(
         "/navigation/list_map_zones",
-        [this](const std::shared_ptr<robot_interfaces_navigation::srv::ListMapZones::Request> request,
-               std::shared_ptr<robot_interfaces_navigation::srv::ListMapZones::Response> response)
+        [this](
+            const std::shared_ptr<robot_interfaces_navigation::srv::ListMapZones::Request> request,
+            std::shared_ptr<robot_interfaces_navigation::srv::ListMapZones::Response> response)
         {
           HandleListMapZones(request, response);
         });
-    evaluate_position_service_ =
-        create_service<robot_interfaces_navigation::srv::EvaluateMapPosition>(
-            "/navigation/evaluate_position",
-            [this](
-                const std::shared_ptr<robot_interfaces_navigation::srv::EvaluateMapPosition::Request> request,
-                std::shared_ptr<robot_interfaces_navigation::srv::EvaluateMapPosition::Response> response)
-            {
-              HandleEvaluateMapPosition(request, response);
-            });
-    timer_ = create_wall_timer(
-        std::chrono::milliseconds(std::max(200, publish_period_ms_)),
-        [this]()
-        { PublishState(); });
+    evaluate_position_service_ = create_service<
+        robot_interfaces_navigation::srv::EvaluateMapPosition>(
+        "/navigation/evaluate_position",
+        [this](const std::shared_ptr<robot_interfaces_navigation::srv::EvaluateMapPosition::Request>
+                   request,
+               std::shared_ptr<robot_interfaces_navigation::srv::EvaluateMapPosition::Response>
+                   response)
+        {
+          HandleEvaluateMapPosition(request, response);
+        });
+    timer_ = create_wall_timer(std::chrono::milliseconds(std::max(200, publish_period_ms_)),
+                               [this]()
+                               {
+                                 PublishState();
+                               });
   }
 
 private:
-  std::vector<robot_navigation::MapInfo> Maps() const { return catalog_->Scan(); }
+  std::vector<robot_navigation::MapInfo> Maps() const
+  {
+    return catalog_->Scan();
+  }
 
-  template <typename ResponseT>
-  void HandleListMaps(std::shared_ptr<ResponseT> response) const
+  template <typename ResponseT> void HandleListMaps(std::shared_ptr<ResponseT> response) const
   {
     const auto maps = Maps();
     response->success = !maps.empty();
@@ -126,8 +133,8 @@ private:
   }
 
   template <typename RequestT, typename ResponseT>
-  void HandleListMapZones(
-      const std::shared_ptr<RequestT> request, std::shared_ptr<ResponseT> response) const
+  void HandleListMapZones(const std::shared_ptr<RequestT> request,
+                          std::shared_ptr<ResponseT> response) const
   {
     try
     {
@@ -149,8 +156,8 @@ private:
   }
 
   template <typename RequestT, typename ResponseT>
-  void HandleEvaluateMapPosition(
-      const std::shared_ptr<RequestT> request, std::shared_ptr<ResponseT> response) const
+  void HandleEvaluateMapPosition(const std::shared_ptr<RequestT> request,
+                                 std::shared_ptr<ResponseT> response) const
   {
     try
     {
@@ -251,9 +258,9 @@ private:
       const auto zones = zone_catalog_->Load(true);
       for (const auto &zone : zones)
       {
-        out << zone.map_name << " " << zone.zone_id << " " << zone.type << " enabled="
-            << (zone.enabled ? "true" : "false") << " speed_limit_mps="
-            << zone.speed_limit_mps << "\n";
+        out << zone.map_name << " " << zone.zone_id << " " << zone.type
+            << " enabled=" << (zone.enabled ? "true" : "false")
+            << " speed_limit_mps=" << zone.speed_limit_mps << "\n";
       }
     }
     catch (const std::exception &error)
@@ -275,7 +282,8 @@ private:
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr catalog_publisher_;
   rclcpp::Publisher<std_msgs::msg::String>::SharedPtr zones_publisher_;
   rclcpp::Service<robot_interfaces_navigation::srv::ListMaps>::SharedPtr list_maps_service_;
-  rclcpp::Service<robot_interfaces_navigation::srv::SetActiveMap>::SharedPtr set_active_map_service_;
+  rclcpp::Service<robot_interfaces_navigation::srv::SetActiveMap>::SharedPtr
+      set_active_map_service_;
   rclcpp::Service<robot_interfaces_navigation::srv::ListMapZones>::SharedPtr list_zones_service_;
   rclcpp::Service<robot_interfaces_navigation::srv::EvaluateMapPosition>::SharedPtr
       evaluate_position_service_;

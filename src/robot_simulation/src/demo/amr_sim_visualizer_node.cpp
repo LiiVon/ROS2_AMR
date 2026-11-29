@@ -95,7 +95,8 @@ namespace
     bool enabled = true;
   };
 
-  std_msgs::msg::ColorRGBA Color(const double r, const double g, const double b, const double a = 1.0)
+  std_msgs::msg::ColorRGBA Color(const double r, const double g, const double b,
+                                 const double a = 1.0)
   {
     std_msgs::msg::ColorRGBA color;
     color.r = static_cast<float>(r);
@@ -140,32 +141,36 @@ namespace
     return text.substr(0, limit - 3) + "...";
   }
 
-} // namespace
+}  // namespace
 
 class AmrSimVisualizerNode final : public rclcpp::Node
 {
 public:
-  AmrSimVisualizerNode() : Node("amr_sim_visualizer_node")
+  AmrSimVisualizerNode()
+      : Node("amr_sim_visualizer_node")
   {
     frame_id_ = declare_parameter<std::string>("frame_id", "odom");
     marker_topic_ = declare_parameter<std::string>("marker_topic", topics::kSimMarkers);
     odom_topic_ = declare_parameter<std::string>("odom_topic", topics::kGazeboOdom);
-    timeline_topic_ =
-        declare_parameter<std::string>("timeline_topic", topics::kSimTimeline);
+    timeline_topic_ = declare_parameter<std::string>("timeline_topic", topics::kSimTimeline);
 
     InitLayout();
-    marker_publisher_ =
-        create_publisher<visualization_msgs::msg::MarkerArray>(marker_topic_, rclcpp::QoS(1).transient_local());
+    marker_publisher_ = create_publisher<visualization_msgs::msg::MarkerArray>(
+        marker_topic_, rclcpp::QoS(1).transient_local());
     timeline_subscription_ = create_subscription<std_msgs::msg::String>(
         timeline_topic_, rclcpp::QoS(1).transient_local(),
         [this](std_msgs::msg::String::SharedPtr msg)
-        { demo_timeline_text_ = msg->data; });
-    odom_subscription_ = create_subscription<nav_msgs::msg::Odometry>(
-        odom_topic_, 10, [this](nav_msgs::msg::Odometry::SharedPtr msg)
         {
-          robot_x_ = msg->pose.pose.position.x;
-          robot_y_ = msg->pose.pose.position.y;
-          have_robot_pose_ = true; });
+          demo_timeline_text_ = msg->data;
+        });
+    odom_subscription_ =
+        create_subscription<nav_msgs::msg::Odometry>(odom_topic_, 10,
+                                                     [this](nav_msgs::msg::Odometry::SharedPtr msg)
+                                                     {
+                                                       robot_x_ = msg->pose.pose.position.x;
+                                                       robot_y_ = msg->pose.pose.position.y;
+                                                       have_robot_pose_ = true;
+                                                     });
     current_goal_subscription_ = create_subscription<geometry_msgs::msg::PoseStamped>(
         topics::kNavigationCurrentGoal, rclcpp::QoS(1).transient_local(),
         [this](geometry_msgs::msg::PoseStamped::SharedPtr msg)
@@ -175,66 +180,76 @@ public:
           have_current_goal_ = true;
         });
     payload_subscription_ = create_subscription<robot_interfaces_facility::msg::PayloadState>(
-        topics::kFacilityPayloadState, 10, [this](robot_interfaces_facility::msg::PayloadState::SharedPtr msg)
+        topics::kFacilityPayloadState, 10,
+        [this](robot_interfaces_facility::msg::PayloadState::SharedPtr msg)
         {
           payload_loaded_ = msg->loaded;
           payload_id_ = msg->payload_id.empty() ? "payload_box" : msg->payload_id;
           payload_state_ = msg->state;
           payload_module_ = msg->top_module_type;
-          payload_action_ = msg->last_action; });
-    localization_subscription_ = create_subscription<robot_interfaces_navigation::msg::LocalizationHealth>(
-        topics::kNavigationLocalizationHealth, 10, [this](robot_interfaces_navigation::msg::LocalizationHealth::SharedPtr msg)
-        {
-          localization_state_ = msg->state.empty() ? (msg->localized ? "LOCALIZED" : "LOST") : msg->state;
-          localization_station_ = msg->station_id;
-          localization_covariance_xy_ = msg->covariance_xy;
-          localization_threshold_ = msg->covariance_threshold;
-          localized_ = msg->localized; });
+          payload_action_ = msg->last_action;
+        });
+    localization_subscription_ =
+        create_subscription<robot_interfaces_navigation::msg::LocalizationHealth>(
+            topics::kNavigationLocalizationHealth, 10,
+            [this](robot_interfaces_navigation::msg::LocalizationHealth::SharedPtr msg)
+            {
+              localization_state_ =
+                  msg->state.empty() ? (msg->localized ? "LOCALIZED" : "LOST") : msg->state;
+              localization_station_ = msg->station_id;
+              localization_covariance_xy_ = msg->covariance_xy;
+              localization_threshold_ = msg->covariance_threshold;
+              localized_ = msg->localized;
+            });
     safety_subscription_ = create_subscription<robot_interfaces_navigation::msg::SafetyState>(
-        topics::kNavigationSafetyState, 10, [this](robot_interfaces_navigation::msg::SafetyState::SharedPtr msg)
+        topics::kNavigationSafetyState, 10,
+        [this](robot_interfaces_navigation::msg::SafetyState::SharedPtr msg)
         {
           safety_state_ = msg->state;
           safety_stop_ = msg->safety_stop;
           obstacle_blocked_ = msg->obstacle_blocked;
           speed_limit_mps_ = msg->effective_speed_limit_mps;
           stop_reason_ = msg->stop_reason;
-          blockage_id_ = msg->blockage_id; });
+          blockage_id_ = msg->blockage_id;
+        });
 
-    facility_client_ = create_client<robot_interfaces_facility::srv::ListFacilityResources>("/facility/list_resources");
+    facility_client_ = create_client<robot_interfaces_facility::srv::ListFacilityResources>(
+        "/facility/list_resources");
     docks_client_ = create_client<robot_interfaces_mission::srv::ListDocks>("/mission/list_docks");
-    door_client_ = create_client<robot_interfaces_facility::srv::GetDoorState>("/facility/get_door_state");
-    lift_client_ = create_client<robot_interfaces_facility::srv::GetLiftState>("/facility/get_lift_state");
-    traffic_client_ = create_client<robot_interfaces_mission::srv::ListTrafficReservations>("/mission/list_reservations");
-    pending_client_ = create_client<robot_interfaces_facility::srv::GetPendingConfirmations>("/facility/get_pending_confirmations");
-    events_client_ = create_client<robot_interfaces_mission::srv::ListMissionEvents>("/mission/list_events");
-    snapshot_client_ = create_client<robot_interfaces_business::srv::GetOperatorSnapshot>("/business/get_operator_snapshot");
-    deadlock_client_ = create_client<robot_interfaces_mission::srv::DetectTrafficDeadlock>("/mission/detect_deadlock");
-    timer_ = create_wall_timer(500ms, [this]()
-                               { Tick(); });
+    door_client_ =
+        create_client<robot_interfaces_facility::srv::GetDoorState>("/facility/get_door_state");
+    lift_client_ =
+        create_client<robot_interfaces_facility::srv::GetLiftState>("/facility/get_lift_state");
+    traffic_client_ = create_client<robot_interfaces_mission::srv::ListTrafficReservations>(
+        "/mission/list_reservations");
+    pending_client_ = create_client<robot_interfaces_facility::srv::GetPendingConfirmations>(
+        "/facility/get_pending_confirmations");
+    events_client_ =
+        create_client<robot_interfaces_mission::srv::ListMissionEvents>("/mission/list_events");
+    snapshot_client_ = create_client<robot_interfaces_business::srv::GetOperatorSnapshot>(
+        "/business/get_operator_snapshot");
+    deadlock_client_ = create_client<robot_interfaces_mission::srv::DetectTrafficDeadlock>(
+        "/mission/detect_deadlock");
+    timer_ = create_wall_timer(500ms,
+                               [this]()
+                               {
+                                 Tick();
+                               });
   }
 
 private:
   void InitLayout()
   {
     stations_ = {
-        {"dock", {-3.9, -3.8, 3.14}},
-        {"receiving", {-3.7, 0.0, 0.0}},
-        {"storage_a", {1.5, 1.5, 1.57}},
-        {"storage_b", {-2.0, 2.0, 1.57}},
-        {"packing", {2.0, -2.0, -1.57}},
-        {"traffic_wait", {-1.0, -4.2, 0.0}},
-        {"lift_lobby", {3.65, 2.85, 1.57}},
-        {"floor_2_dropoff", {3.65, 3.8, 1.57}},
+        {"dock", {-3.9, -3.8, 3.14}},       {"receiving", {-3.7, 0.0, 0.0}},
+        {"storage_a", {1.5, 1.5, 1.57}},    {"storage_b", {-2.0, 2.0, 1.57}},
+        {"packing", {2.0, -2.0, -1.57}},    {"traffic_wait", {-1.0, -4.2, 0.0}},
+        {"lift_lobby", {3.65, 2.85, 1.57}}, {"floor_2_dropoff", {3.65, 3.8, 1.57}},
     };
     routes_ = {
-        {"dock", "receiving"},
-        {"receiving", "storage_a"},
-        {"receiving", "storage_b"},
-        {"storage_a", "packing"},
-        {"storage_b", "packing"},
-        {"packing", "dock"},
-        {"packing", "lift_lobby"},
-        {"lift_lobby", "floor_2_dropoff"},
+        {"dock", "receiving"},     {"receiving", "storage_a"},        {"receiving", "storage_b"},
+        {"storage_a", "packing"},  {"storage_b", "packing"},          {"packing", "dock"},
+        {"packing", "lift_lobby"}, {"lift_lobby", "floor_2_dropoff"},
     };
     facilities_ = {
         {"charger_main", {"charger", "dock", true, "available", ""}},
@@ -277,40 +292,52 @@ private:
     {
       return;
     }
-    auto request = std::make_shared<robot_interfaces_facility::srv::ListFacilityResources::Request>();
+    auto request =
+        std::make_shared<robot_interfaces_facility::srv::ListFacilityResources::Request>();
     request->include_disabled = true;
     facility_request_pending_ = true;
     facility_client_->async_send_request(
-        request, [this](rclcpp::Client<robot_interfaces_facility::srv::ListFacilityResources>::SharedFuture future)
+        request,
+        [this](rclcpp::Client<robot_interfaces_facility::srv::ListFacilityResources>::SharedFuture
+                   future)
         {
           facility_request_pending_ = false;
           const auto response = future.get();
-          if (!response->success) {
+          if (!response->success)
+          {
             return;
           }
-          for (std::size_t i = 0; i < response->resource_ids.size(); ++i) {
-            const auto& resource_id = response->resource_ids[i];
+          for (std::size_t i = 0; i < response->resource_ids.size(); ++i)
+          {
+            const auto &resource_id = response->resource_ids[i];
             if ((resource_id == "receiving_door" && door_client_->service_is_ready()) ||
-                (resource_id == "freight_elevator" && lift_client_->service_is_ready())) {
+                (resource_id == "freight_elevator" && lift_client_->service_is_ready()))
+            {
               continue;
             }
-            auto& state = facilities_[resource_id];
-            if (i < response->resource_types.size()) {
+            auto &state = facilities_[resource_id];
+            if (i < response->resource_types.size())
+            {
               state.type = response->resource_types[i];
             }
-            if (i < response->station_ids.size()) {
+            if (i < response->station_ids.size())
+            {
               state.station_id = response->station_ids[i];
             }
-            if (i < response->available.size()) {
+            if (i < response->available.size())
+            {
               state.available = response->available[i];
             }
-            if (i < response->status.size()) {
+            if (i < response->status.size())
+            {
               state.status = response->status[i];
             }
-            if (i < response->holder_ids.size()) {
+            if (i < response->holder_ids.size())
+            {
               state.holder_id = response->holder_ids[i];
             }
-          } });
+          }
+        });
   }
 
   void PollDocks()
@@ -323,16 +350,20 @@ private:
     request->include_disabled = true;
     dock_request_pending_ = true;
     docks_client_->async_send_request(
-        request, [this](rclcpp::Client<robot_interfaces_mission::srv::ListDocks>::SharedFuture future)
+        request,
+        [this](rclcpp::Client<robot_interfaces_mission::srv::ListDocks>::SharedFuture future)
         {
           dock_request_pending_ = false;
           const auto response = future.get();
-          if (!response->success) {
+          if (!response->success)
+          {
             return;
           }
-          if (!response->states.empty()) {
+          if (!response->states.empty())
+          {
             dock_state_ = response->states.front();
-          } });
+          }
+        });
   }
 
   void PollDoorState()
@@ -345,19 +376,22 @@ private:
     request->door_id = "receiving_door";
     door_request_pending_ = true;
     door_client_->async_send_request(
-        request, [this](rclcpp::Client<robot_interfaces_facility::srv::GetDoorState>::SharedFuture future)
+        request,
+        [this](rclcpp::Client<robot_interfaces_facility::srv::GetDoorState>::SharedFuture future)
         {
           door_request_pending_ = false;
           const auto response = future.get();
-          if (!response->success) {
+          if (!response->success)
+          {
             return;
           }
-          auto& state = facilities_[response->door_id];
+          auto &state = facilities_[response->door_id];
           state.type = "door";
           state.station_id = response->station_id;
           state.available = response->available;
           state.status = response->status;
-          state.holder_id = response->holder_id; });
+          state.holder_id = response->holder_id;
+        });
   }
 
   void PollLiftState()
@@ -370,19 +404,22 @@ private:
     request->lift_id = "freight_elevator";
     lift_request_pending_ = true;
     lift_client_->async_send_request(
-        request, [this](rclcpp::Client<robot_interfaces_facility::srv::GetLiftState>::SharedFuture future)
+        request,
+        [this](rclcpp::Client<robot_interfaces_facility::srv::GetLiftState>::SharedFuture future)
         {
           lift_request_pending_ = false;
           const auto response = future.get();
-          if (!response->success) {
+          if (!response->success)
+          {
             return;
           }
-          auto& state = facilities_[response->lift_id];
+          auto &state = facilities_[response->lift_id];
           state.type = "elevator";
           state.station_id = response->station_id;
           state.available = response->available;
           state.status = response->status;
-          state.holder_id = response->holder_id; });
+          state.holder_id = response->holder_id;
+        });
   }
 
   void PollTraffic()
@@ -391,28 +428,36 @@ private:
     {
       return;
     }
-    auto request = std::make_shared<robot_interfaces_mission::srv::ListTrafficReservations::Request>();
+    auto request =
+        std::make_shared<robot_interfaces_mission::srv::ListTrafficReservations::Request>();
     traffic_request_pending_ = true;
     traffic_client_->async_send_request(
-        request, [this](rclcpp::Client<robot_interfaces_mission::srv::ListTrafficReservations>::SharedFuture future)
+        request,
+        [this](rclcpp::Client<robot_interfaces_mission::srv::ListTrafficReservations>::SharedFuture
+                   future)
         {
           traffic_request_pending_ = false;
           const auto response = future.get();
-          if (!response->success) {
+          if (!response->success)
+          {
             return;
           }
           traffic_reservations_.clear();
-          for (std::size_t i = 0; i < response->resource_ids.size(); ++i) {
+          for (std::size_t i = 0; i < response->resource_ids.size(); ++i)
+          {
             TrafficReservation reservation;
             reservation.resource_id = response->resource_ids[i];
-            if (i < response->owner_ids.size()) {
+            if (i < response->owner_ids.size())
+            {
               reservation.owner_id = response->owner_ids[i];
             }
-            if (i < response->reservation_types.size()) {
+            if (i < response->reservation_types.size())
+            {
               reservation.type = response->reservation_types[i];
             }
             traffic_reservations_.push_back(reservation);
-          } });
+          }
+        });
   }
 
   void PollPendingConfirmations()
@@ -421,34 +466,44 @@ private:
     {
       return;
     }
-    auto request = std::make_shared<robot_interfaces_facility::srv::GetPendingConfirmations::Request>();
+    auto request =
+        std::make_shared<robot_interfaces_facility::srv::GetPendingConfirmations::Request>();
     pending_request_pending_ = true;
     pending_client_->async_send_request(
-        request, [this](rclcpp::Client<robot_interfaces_facility::srv::GetPendingConfirmations>::SharedFuture future)
+        request,
+        [this](rclcpp::Client<robot_interfaces_facility::srv::GetPendingConfirmations>::SharedFuture
+                   future)
         {
           pending_request_pending_ = false;
           const auto response = future.get();
-          if (!response->success) {
+          if (!response->success)
+          {
             return;
           }
           pending_confirmations_.clear();
-          for (std::size_t i = 0; i < response->confirmation_ids.size(); ++i) {
+          for (std::size_t i = 0; i < response->confirmation_ids.size(); ++i)
+          {
             PendingConfirmation confirmation;
             confirmation.confirmation_id = response->confirmation_ids[i];
-            if (i < response->station_ids.size()) {
+            if (i < response->station_ids.size())
+            {
               confirmation.station_id = response->station_ids[i];
             }
-            if (i < response->actions.size()) {
+            if (i < response->actions.size())
+            {
               confirmation.action = response->actions[i];
             }
-            if (i < response->mission_ids.size()) {
+            if (i < response->mission_ids.size())
+            {
               confirmation.mission_id = response->mission_ids[i];
             }
-            if (i < response->states.size()) {
+            if (i < response->states.size())
+            {
               confirmation.state = response->states[i];
             }
             pending_confirmations_.push_back(confirmation);
-          } });
+          }
+        });
   }
 
   void PollMissionEvents()
@@ -461,25 +516,32 @@ private:
     request->limit = 6;
     events_request_pending_ = true;
     events_client_->async_send_request(
-        request, [this](rclcpp::Client<robot_interfaces_mission::srv::ListMissionEvents>::SharedFuture future)
+        request,
+        [this](
+            rclcpp::Client<robot_interfaces_mission::srv::ListMissionEvents>::SharedFuture future)
         {
           events_request_pending_ = false;
           const auto response = future.get();
-          if (!response->success) {
+          if (!response->success)
+          {
             return;
           }
           recent_events_.clear();
-          for (std::size_t i = 0; i < response->mission_ids.size(); ++i) {
+          for (std::size_t i = 0; i < response->mission_ids.size(); ++i)
+          {
             MissionEvent event;
             event.mission_id = response->mission_ids[i];
-            if (i < response->states.size()) {
+            if (i < response->states.size())
+            {
               event.state = response->states[i];
             }
-            if (i < response->messages.size()) {
+            if (i < response->messages.size())
+            {
               event.message = response->messages[i];
             }
             recent_events_.push_back(event);
-          } });
+          }
+        });
   }
 
   void PollOperatorSnapshot()
@@ -492,11 +554,14 @@ private:
     request->event_limit = 3;
     snapshot_request_pending_ = true;
     snapshot_client_->async_send_request(
-        request, [this](rclcpp::Client<robot_interfaces_business::srv::GetOperatorSnapshot>::SharedFuture future)
+        request,
+        [this](rclcpp::Client<robot_interfaces_business::srv::GetOperatorSnapshot>::SharedFuture
+                   future)
         {
           snapshot_request_pending_ = false;
           const auto response = future.get();
-          if (!response->success) {
+          if (!response->success)
+          {
             return;
           }
           mission_state_ = response->mission_state;
@@ -508,7 +573,8 @@ private:
           remote_task_count_ = static_cast<int>(response->remote_task_ids.size());
           fleet_robot_count_ = static_cast<int>(response->fleet_robot_ids.size());
           business_type_count_ = static_cast<int>(response->business_types.size());
-          UpdatePrimaryRobot(*response); });
+          UpdatePrimaryRobot(*response);
+        });
   }
 
   void PollDeadlock()
@@ -517,21 +583,27 @@ private:
     {
       return;
     }
-    auto request = std::make_shared<robot_interfaces_mission::srv::DetectTrafficDeadlock::Request>();
+    auto request =
+        std::make_shared<robot_interfaces_mission::srv::DetectTrafficDeadlock::Request>();
     deadlock_request_pending_ = true;
     deadlock_client_->async_send_request(
-        request, [this](rclcpp::Client<robot_interfaces_mission::srv::DetectTrafficDeadlock>::SharedFuture future)
+        request,
+        [this](rclcpp::Client<robot_interfaces_mission::srv::DetectTrafficDeadlock>::SharedFuture
+                   future)
         {
           deadlock_request_pending_ = false;
           const auto response = future.get();
-          if (!response->success) {
+          if (!response->success)
+          {
             return;
           }
           traffic_deadlocked_ = response->deadlocked;
-          deadlock_missions_ = response->mission_ids; });
+          deadlock_missions_ = response->mission_ids;
+        });
   }
 
-  visualization_msgs::msg::Marker BaseMarker(const int id, const std::string &ns, const int type) const
+  visualization_msgs::msg::Marker BaseMarker(const int id, const std::string &ns,
+                                             const int type) const
   {
     visualization_msgs::msg::Marker marker;
     marker.header.frame_id = frame_id_;
@@ -555,9 +627,11 @@ private:
 
   void AddFloorLabels(visualization_msgs::msg::MarkerArray *markers, int &id) const
   {
-    auto floor_1 = TextMarker(id++, "floor_label", "F1 warehouse / charging / packing", 0.0, -5.25, 0.05, 0.28);
+    auto floor_1 = TextMarker(id++, "floor_label", "F1 warehouse / charging / packing", 0.0, -5.25,
+                              0.05, 0.28);
     markers->markers.push_back(floor_1);
-    auto floor_2 = TextMarker(id++, "floor_label", "F2 simulated dropoff zone", 3.65, 3.35, 0.9, 0.22);
+    auto floor_2 =
+        TextMarker(id++, "floor_label", "F2 simulated dropoff zone", 3.65, 3.35, 0.9, 0.22);
     markers->markers.push_back(floor_2);
   }
 
@@ -579,14 +653,16 @@ private:
     }
     markers->markers.push_back(route);
 
-    auto traffic = BaseMarker(id++, "traffic_intersection", visualization_msgs::msg::Marker::CYLINDER);
+    auto traffic =
+        BaseMarker(id++, "traffic_intersection", visualization_msgs::msg::Marker::CYLINDER);
     traffic.pose = Pose(0.0, 0.0, 0.03);
     traffic.scale.x = 1.0;
     traffic.scale.y = 1.0;
     traffic.scale.z = 0.03;
     traffic.color = Color(1.0, 0.72, 0.1, 0.35);
     markers->markers.push_back(traffic);
-    markers->markers.push_back(TextMarker(id++, "traffic_intersection", "traffic lock zone", 0.0, 0.0, 0.35, 0.18));
+    markers->markers.push_back(
+        TextMarker(id++, "traffic_intersection", "traffic lock zone", 0.0, 0.0, 0.35, 0.18));
   }
 
   void AddTrafficReservations(visualization_msgs::msg::MarkerArray *markers, int &id) const
@@ -606,7 +682,8 @@ private:
         {
           continue;
         }
-        auto line = BaseMarker(id++, "traffic_reservations", visualization_msgs::msg::Marker::LINE_LIST);
+        auto line =
+            BaseMarker(id++, "traffic_reservations", visualization_msgs::msg::Marker::LINE_LIST);
         line.scale.x = reservation.type == "blocked" ? 0.12 : 0.08;
         line.color = reservation.type == "blocked" ? Color(1.0, 0.05, 0.05, 0.9)
                                                    : Color(1.0, 0.65, 0.05, 0.8);
@@ -627,7 +704,8 @@ private:
         {
           continue;
         }
-        auto node = BaseMarker(id++, "traffic_reservations", visualization_msgs::msg::Marker::SPHERE);
+        auto node =
+            BaseMarker(id++, "traffic_reservations", visualization_msgs::msg::Marker::SPHERE);
         node.pose = Pose(station->second.x, station->second.y, 0.28);
         node.scale.x = 0.35;
         node.scale.y = 0.35;
@@ -638,7 +716,8 @@ private:
     }
     if (traffic_deadlocked_)
     {
-      auto deadlock = BaseMarker(id++, "traffic_deadlock", visualization_msgs::msg::Marker::CYLINDER);
+      auto deadlock =
+          BaseMarker(id++, "traffic_deadlock", visualization_msgs::msg::Marker::CYLINDER);
       deadlock.pose = Pose(0.0, 0.0, 0.08);
       deadlock.scale.x = 1.35;
       deadlock.scale.y = 1.35;
@@ -646,8 +725,8 @@ private:
       deadlock.color = Color(1.0, 0.0, 0.0, 0.55);
       markers->markers.push_back(deadlock);
       markers->markers.push_back(TextMarker(
-          id++, "traffic_deadlock", "deadlock: " + Truncate(Join(deadlock_missions_, ","), 36),
-          0.0, -0.65, 0.65, 0.16));
+          id++, "traffic_deadlock", "deadlock: " + Truncate(Join(deadlock_missions_, ","), 36), 0.0,
+          -0.65, 0.65, 0.16));
     }
   }
 
@@ -660,9 +739,11 @@ private:
       marker.scale.x = 0.55;
       marker.scale.y = 0.55;
       marker.scale.z = 0.05;
-      marker.color = station_id == "dock" ? Color(0.1, 0.9, 0.25, 0.55) : Color(0.1, 0.3, 1.0, 0.45);
+      marker.color =
+          station_id == "dock" ? Color(0.1, 0.9, 0.25, 0.55) : Color(0.1, 0.3, 1.0, 0.45);
       markers->markers.push_back(marker);
-      markers->markers.push_back(TextMarker(id++, "station_labels", station_id, pose.x, pose.y, 0.35, 0.16));
+      markers->markers.push_back(
+          TextMarker(id++, "station_labels", station_id, pose.x, pose.y, 0.35, 0.16));
     }
   }
 
@@ -681,10 +762,12 @@ private:
     zone.scale.x = 1.25;
     zone.scale.y = 0.95;
     zone.scale.z = 0.08;
-    const bool charging = dock_state_.find("CHARG") != std::string::npos || dock_state_.find("charging") != std::string::npos;
+    const bool charging = dock_state_.find("CHARG") != std::string::npos ||
+                          dock_state_.find("charging") != std::string::npos;
     zone.color = charging ? Color(0.0, 1.0, 0.25, 0.55) : Color(0.0, 0.65, 0.25, 0.28);
     markers->markers.push_back(zone);
-    markers->markers.push_back(TextMarker(id++, "dock_zone", "charging dock: " + dock_state_, dock.x, dock.y - 0.55, 0.45, 0.17));
+    markers->markers.push_back(TextMarker(id++, "dock_zone", "charging dock: " + dock_state_,
+                                          dock.x, dock.y - 0.55, 0.45, 0.17));
   }
 
   void AddDoorMarkers(visualization_msgs::msg::MarkerArray *markers, int &id) const
@@ -693,7 +776,8 @@ private:
     const auto facility = facilities_.find("receiving_door");
     const std::string status = facility == facilities_.end() ? "closed" : facility->second.status;
     const std::string holder = facility == facilities_.end() ? "" : facility->second.holder_id;
-    const bool open = status.find("open") != std::string::npos || status.find("occupied") != std::string::npos;
+    const bool open =
+        status.find("open") != std::string::npos || status.find("occupied") != std::string::npos;
     auto door = BaseMarker(id++, "door", visualization_msgs::msg::Marker::CUBE);
     door.pose = Pose(station.x - 0.45, station.y, 0.45);
     door.scale.x = open ? 0.08 : 0.12;
@@ -701,30 +785,29 @@ private:
     door.scale.z = 0.9;
     door.color = open ? Color(0.1, 0.9, 0.25, 0.7) : Color(0.9, 0.15, 0.1, 0.75);
     markers->markers.push_back(door);
-    const std::string holder_suffix =
-        holder.empty() ? "" : " / holder: " + Truncate(holder, 22);
-    markers->markers.push_back(TextMarker(
-        id++, "door", "door: " + status + holder_suffix, station.x - 0.45, station.y + 0.7,
-        0.95, 0.16));
+    const std::string holder_suffix = holder.empty() ? "" : " / holder: " + Truncate(holder, 22);
+    markers->markers.push_back(TextMarker(id++, "door", "door: " + status + holder_suffix,
+                                          station.x - 0.45, station.y + 0.7, 0.95, 0.16));
   }
 
   void AddElevatorMarkers(visualization_msgs::msg::MarkerArray *markers, int &id) const
   {
     const auto lift = stations_.at("lift_lobby");
     const auto facility = facilities_.find("freight_elevator");
-    const std::string status = facility == facilities_.end() ? "floor_1_idle" : facility->second.status;
+    const std::string status =
+        facility == facilities_.end() ? "floor_1_idle" : facility->second.status;
     const std::string holder = facility == facilities_.end() ? "" : facility->second.holder_id;
     auto cabin = BaseMarker(id++, "elevator", visualization_msgs::msg::Marker::CUBE);
     cabin.pose = Pose(lift.x, lift.y, 0.08);
     cabin.scale.x = 1.1;
     cabin.scale.y = 1.1;
     cabin.scale.z = 0.08;
-    cabin.color = status.find("occupied") != std::string::npos ? Color(1.0, 0.75, 0.1, 0.55) : Color(0.55, 0.25, 0.95, 0.35);
+    cabin.color = status.find("occupied") != std::string::npos ? Color(1.0, 0.75, 0.1, 0.55)
+                                                               : Color(0.55, 0.25, 0.95, 0.35);
     markers->markers.push_back(cabin);
-    const std::string holder_suffix =
-        holder.empty() ? "" : " / holder: " + Truncate(holder, 22);
-    markers->markers.push_back(
-        TextMarker(id++, "elevator", "elevator: " + status + holder_suffix, lift.x, lift.y, 0.55, 0.16));
+    const std::string holder_suffix = holder.empty() ? "" : " / holder: " + Truncate(holder, 22);
+    markers->markers.push_back(TextMarker(id++, "elevator", "elevator: " + status + holder_suffix,
+                                          lift.x, lift.y, 0.55, 0.16));
 
     auto floor_2 = BaseMarker(id++, "elevator", visualization_msgs::msg::Marker::CUBE);
     floor_2.pose = Pose(3.65, 3.8, 0.85);
@@ -737,8 +820,10 @@ private:
 
   void AddPayload(visualization_msgs::msg::MarkerArray *markers, int &id) const
   {
-    const double x = payload_loaded_ && have_robot_pose_ ? robot_x_ : stations_.at("receiving").x + 0.35;
-    const double y = payload_loaded_ && have_robot_pose_ ? robot_y_ : stations_.at("receiving").y - 0.45;
+    const double x =
+        payload_loaded_ && have_robot_pose_ ? robot_x_ : stations_.at("receiving").x + 0.35;
+    const double y =
+        payload_loaded_ && have_robot_pose_ ? robot_y_ : stations_.at("receiving").y - 0.45;
     const double z = payload_loaded_ ? 0.75 : 0.18;
     auto payload = BaseMarker(id++, "payload", visualization_msgs::msg::Marker::CUBE);
     payload.pose = Pose(x, y, z);
@@ -747,12 +832,14 @@ private:
     payload.scale.z = 0.26;
     payload.color = payload_loaded_ ? Color(0.05, 0.75, 0.95, 0.9) : Color(0.9, 0.55, 0.1, 0.85);
     markers->markers.push_back(payload);
-    const std::string label = payload_loaded_ ? "payload on robot: " + payload_id_ : "waiting payload";
+    const std::string label =
+        payload_loaded_ ? "payload on robot: " + payload_id_ : "waiting payload";
     markers->markers.push_back(TextMarker(id++, "payload", label, x, y, z + 0.3, 0.15));
     if (!payload_state_.empty() || !payload_action_.empty() || !payload_module_.empty())
     {
-      const std::string state = "payload: " + Truncate(payload_state_, 18) +
-                                (payload_action_.empty() ? "" : " / " + Truncate(payload_action_, 14));
+      const std::string state =
+          "payload: " + Truncate(payload_state_, 18) +
+          (payload_action_.empty() ? "" : " / " + Truncate(payload_action_, 14));
       markers->markers.push_back(TextMarker(id++, "payload", state, x, y, z + 0.5, 0.13));
     }
   }
@@ -773,10 +860,9 @@ private:
       kiosk.scale.z = 0.55;
       kiosk.color = Color(1.0, 0.85, 0.05, 0.9);
       markers->markers.push_back(kiosk);
-      markers->markers.push_back(TextMarker(
-          id++, "pending_confirmations",
-          "confirm: " + Truncate(confirmation.action, 22), station->second.x + 0.42,
-          station->second.y + 0.62, 0.75, 0.14));
+      markers->markers.push_back(
+          TextMarker(id++, "pending_confirmations", "confirm: " + Truncate(confirmation.action, 22),
+                     station->second.x + 0.42, station->second.y + 0.62, 0.75, 0.14));
     }
   }
 
@@ -787,8 +873,9 @@ private:
     speed_zone.scale.x = 1.1;
     speed_zone.scale.y = 1.1;
     speed_zone.scale.z = 0.025;
-    speed_zone.color = speed_limit_mps_ > 0.0 && speed_limit_mps_ < 0.5 ? Color(0.1, 0.7, 1.0, 0.35)
-                                                                        : Color(0.1, 0.7, 1.0, 0.16);
+    speed_zone.color = speed_limit_mps_ > 0.0 && speed_limit_mps_ < 0.5
+                           ? Color(0.1, 0.7, 1.0, 0.35)
+                           : Color(0.1, 0.7, 1.0, 0.16);
     markers->markers.push_back(speed_zone);
     std::ostringstream speed_label;
     speed_label << "speed limit: ";
@@ -800,7 +887,8 @@ private:
     {
       speed_label << "normal";
     }
-    markers->markers.push_back(TextMarker(id++, "safety", speed_label.str(), 1.2, -0.25, 0.36, 0.14));
+    markers->markers.push_back(
+        TextMarker(id++, "safety", speed_label.str(), 1.2, -0.25, 0.36, 0.14));
 
     if (safety_stop_ || obstacle_blocked_)
     {
@@ -813,9 +901,10 @@ private:
       obstacle.scale.z = 0.7;
       obstacle.color = Color(1.0, 0.05, 0.05, 0.85);
       markers->markers.push_back(obstacle);
-      markers->markers.push_back(TextMarker(
-          id++, "safety", "blocked: " + Truncate(blockage_id_.empty() ? stop_reason_ : blockage_id_, 26),
-          x, y, 0.9, 0.15));
+      markers->markers.push_back(
+          TextMarker(id++, "safety",
+                     "blocked: " + Truncate(blockage_id_.empty() ? stop_reason_ : blockage_id_, 26),
+                     x, y, 0.9, 0.15));
     }
   }
 
@@ -837,7 +926,8 @@ private:
     {
       label << " cov=" << localization_covariance_xy_;
     }
-    markers->markers.push_back(TextMarker(id++, "localization", label.str(), x, y - 0.55, 0.72, 0.14));
+    markers->markers.push_back(
+        TextMarker(id++, "localization", label.str(), x, y - 0.55, 0.72, 0.14));
   }
 
   void AddMissionPanel(visualization_msgs::msg::MarkerArray *markers, int &id) const
@@ -852,10 +942,10 @@ private:
     lines.push_back("dock: " + Truncate(dock_state_, 42));
     lines.push_back("safety: " + SafetySummary());
     lines.push_back("traffic: " + TrafficSummary());
-    lines.push_back("queue: " + std::to_string(queue_size_) + "  fleet: " +
-                    std::to_string(fleet_robot_count_) + "  remote: " +
-                    std::to_string(remote_task_count_) + "  business: " +
-                    std::to_string(business_type_count_));
+    lines.push_back("queue: " + std::to_string(queue_size_) +
+                    "  fleet: " + std::to_string(fleet_robot_count_) +
+                    "  remote: " + std::to_string(remote_task_count_) +
+                    "  business: " + std::to_string(business_type_count_));
     if (!mission_message_.empty())
     {
       lines.push_back("message: " + Truncate(mission_message_, 54));
@@ -864,12 +954,12 @@ private:
     const std::size_t event_count = std::min<std::size_t>(recent_events_.size(), 3);
     for (std::size_t i = 0; i < event_count; ++i)
     {
-      lines.push_back("- " + Truncate(
-                                 recent_events_[i].state + " " + recent_events_[i].mission_id + " " +
-                                     recent_events_[i].message,
-                                 58));
+      lines.push_back("- " + Truncate(recent_events_[i].state + " " + recent_events_[i].mission_id +
+                                          " " + recent_events_[i].message,
+                                      58));
     }
-    markers->markers.push_back(TextMarker(id++, "mission_panel", Join(lines, "\n"), -4.75, 4.85, 1.25, 0.115));
+    markers->markers.push_back(
+        TextMarker(id++, "mission_panel", Join(lines, "\n"), -4.75, 4.85, 1.25, 0.115));
   }
 
   void AddRobotStatus(visualization_msgs::msg::MarkerArray *markers, int &id) const
@@ -878,12 +968,14 @@ private:
     {
       return;
     }
-    markers->markers.push_back(TextMarker(id++, "robot_status", "mobile_robot", robot_x_, robot_y_, 0.95, 0.16));
+    markers->markers.push_back(
+        TextMarker(id++, "robot_status", "mobile_robot", robot_x_, robot_y_, 0.95, 0.16));
   }
 
-  visualization_msgs::msg::Marker TextMarker(
-      const int id, const std::string &ns, const std::string &text, const double x, const double y,
-      const double z, const double height) const
+  visualization_msgs::msg::Marker TextMarker(const int id, const std::string &ns,
+                                             const std::string &text, const double x,
+                                             const double y, const double z,
+                                             const double height) const
   {
     auto marker = BaseMarker(id, ns, visualization_msgs::msg::Marker::TEXT_VIEW_FACING);
     marker.pose = Pose(x, y, z);
@@ -923,7 +1015,8 @@ private:
     return out.str();
   }
 
-  void UpdatePrimaryRobot(const robot_interfaces_business::srv::GetOperatorSnapshot::Response &response)
+  void
+  UpdatePrimaryRobot(const robot_interfaces_business::srv::GetOperatorSnapshot::Response &response)
   {
     primary_robot_ = FleetRobotSummary{};
     if (response.fleet_robot_ids.empty())
@@ -1042,7 +1135,8 @@ private:
     {
       out << nearest_station << " ";
     }
-    out << "(" << FormatDouble(current_goal_x_, 1) << ", " << FormatDouble(current_goal_y_, 1) << ")";
+    out << "(" << FormatDouble(current_goal_x_, 1) << ", " << FormatDouble(current_goal_y_, 1)
+        << ")";
     return out.str();
   }
 
@@ -1186,15 +1280,19 @@ private:
   rclcpp::Subscription<std_msgs::msg::String>::SharedPtr timeline_subscription_;
   rclcpp::Subscription<nav_msgs::msg::Odometry>::SharedPtr odom_subscription_;
   rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr current_goal_subscription_;
-  rclcpp::Subscription<robot_interfaces_facility::msg::PayloadState>::SharedPtr payload_subscription_;
-  rclcpp::Subscription<robot_interfaces_navigation::msg::LocalizationHealth>::SharedPtr localization_subscription_;
-  rclcpp::Subscription<robot_interfaces_navigation::msg::SafetyState>::SharedPtr safety_subscription_;
+  rclcpp::Subscription<robot_interfaces_facility::msg::PayloadState>::SharedPtr
+      payload_subscription_;
+  rclcpp::Subscription<robot_interfaces_navigation::msg::LocalizationHealth>::SharedPtr
+      localization_subscription_;
+  rclcpp::Subscription<robot_interfaces_navigation::msg::SafetyState>::SharedPtr
+      safety_subscription_;
   rclcpp::Client<robot_interfaces_facility::srv::ListFacilityResources>::SharedPtr facility_client_;
   rclcpp::Client<robot_interfaces_mission::srv::ListDocks>::SharedPtr docks_client_;
   rclcpp::Client<robot_interfaces_facility::srv::GetDoorState>::SharedPtr door_client_;
   rclcpp::Client<robot_interfaces_facility::srv::GetLiftState>::SharedPtr lift_client_;
   rclcpp::Client<robot_interfaces_mission::srv::ListTrafficReservations>::SharedPtr traffic_client_;
-  rclcpp::Client<robot_interfaces_facility::srv::GetPendingConfirmations>::SharedPtr pending_client_;
+  rclcpp::Client<robot_interfaces_facility::srv::GetPendingConfirmations>::SharedPtr
+      pending_client_;
   rclcpp::Client<robot_interfaces_mission::srv::ListMissionEvents>::SharedPtr events_client_;
   rclcpp::Client<robot_interfaces_business::srv::GetOperatorSnapshot>::SharedPtr snapshot_client_;
   rclcpp::Client<robot_interfaces_mission::srv::DetectTrafficDeadlock>::SharedPtr deadlock_client_;

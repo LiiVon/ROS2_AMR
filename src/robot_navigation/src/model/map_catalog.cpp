@@ -37,12 +37,17 @@ namespace robot_navigation
       return Trim(line.substr(prefix.size()));
     }
 
-  } // namespace
+  }  // namespace
 
   MapCatalog::MapCatalog(std::filesystem::path maps_directory)
-      : maps_directory_(std::move(maps_directory)) {}
+      : maps_directory_(std::move(maps_directory))
+  {
+  }
 
-  const std::filesystem::path &MapCatalog::MapsDirectory() const { return maps_directory_; }
+  const std::filesystem::path &MapCatalog::MapsDirectory() const
+  {
+    return maps_directory_;
+  }
 
   std::vector<MapInfo> MapCatalog::Scan() const
   {
@@ -64,8 +69,11 @@ namespace robot_navigation
         maps.push_back(*info);
       }
     }
-    std::sort(maps.begin(), maps.end(), [](const MapInfo &lhs, const MapInfo &rhs)
-              { return lhs.name < rhs.name; });
+    std::sort(maps.begin(), maps.end(),
+              [](const MapInfo &lhs, const MapInfo &rhs)
+              {
+                return lhs.name < rhs.name;
+              });
     return maps;
   }
 
@@ -147,4 +155,4 @@ namespace robot_navigation
     return info;
   }
 
-} // namespace robot_navigation
+}  // namespace robot_navigation

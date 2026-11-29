@@ -42,8 +42,8 @@ namespace robot_hardware
       return joint;
     }
 
-    hardware_interface::HardwareComponentInterfaceParams MakeParams(
-        const std::optional<std::string> &chassis_type = std::nullopt)
+    hardware_interface::HardwareComponentInterfaceParams
+    MakeParams(const std::optional<std::string> &chassis_type = std::nullopt)
     {
       hardware_interface::HardwareComponentInterfaceParams params;
       auto &info = params.hardware_info;
@@ -103,8 +103,8 @@ namespace robot_hardware
     {
       ChassisHardwareInterface hardware;
 
-      EXPECT_EQ(
-          hardware.on_init(MakeParams("diff_drive")), hardware_interface::CallbackReturn::SUCCESS);
+      EXPECT_EQ(hardware.on_init(MakeParams("diff_drive")),
+                hardware_interface::CallbackReturn::SUCCESS);
     }
 
     class InvalidHardwareParameterTest
@@ -124,23 +124,21 @@ namespace robot_hardware
 
     INSTANTIATE_TEST_SUITE_P(
         InvalidParameters, InvalidHardwareParameterTest,
-        ::testing::Values(
-            std::pair<std::string, std::string>{"serial_baud", "115200junk"},
-            std::pair<std::string, std::string>{"udp_port", "9000.5"},
-            std::pair<std::string, std::string>{"wheel_diameter_m", "0"},
-            std::pair<std::string, std::string>{"wheel_base_m", "-0.42"},
-            std::pair<std::string, std::string>{"track_width_m", "nan"},
-            std::pair<std::string, std::string>{"left_encoder_scale", "1.0junk"},
-            std::pair<std::string, std::string>{"right_encoder_scale", "-1"},
-            std::pair<std::string, std::string>{"left_direction_sign", "0"},
-            std::pair<std::string, std::string>{"left_direction_sign", "not-an-int"},
-            std::pair<std::string, std::string>{"right_direction_sign", "2"},
-            std::pair<std::string, std::string>{"left_direction_sign", "-1"},
-            std::pair<std::string, std::string>{"calibration_profile", ""}));
+        ::testing::Values(std::pair<std::string, std::string>{"serial_baud", "115200junk"},
+                          std::pair<std::string, std::string>{"udp_port", "9000.5"},
+                          std::pair<std::string, std::string>{"wheel_diameter_m", "0"},
+                          std::pair<std::string, std::string>{"wheel_base_m", "-0.42"},
+                          std::pair<std::string, std::string>{"track_width_m", "nan"},
+                          std::pair<std::string, std::string>{"left_encoder_scale", "1.0junk"},
+                          std::pair<std::string, std::string>{"right_encoder_scale", "-1"},
+                          std::pair<std::string, std::string>{"left_direction_sign", "0"},
+                          std::pair<std::string, std::string>{"left_direction_sign", "not-an-int"},
+                          std::pair<std::string, std::string>{"right_direction_sign", "2"},
+                          std::pair<std::string, std::string>{"left_direction_sign", "-1"},
+                          std::pair<std::string, std::string>{"calibration_profile", ""}));
 
-    class UnsupportedChassisTypeTest
-        : public ChassisHardwareInterfaceTest,
-          public ::testing::WithParamInterface<std::string>
+    class UnsupportedChassisTypeTest : public ChassisHardwareInterfaceTest,
+                                       public ::testing::WithParamInterface<std::string>
     {
     };
 
@@ -148,14 +146,15 @@ namespace robot_hardware
     {
       ChassisHardwareInterface hardware;
 
-      EXPECT_EQ(hardware.on_init(MakeParams(GetParam())), hardware_interface::CallbackReturn::ERROR);
+      EXPECT_EQ(hardware.on_init(MakeParams(GetParam())),
+                hardware_interface::CallbackReturn::ERROR);
     }
 
-    INSTANTIATE_TEST_SUITE_P(
-        UnsupportedTypes, UnsupportedChassisTypeTest,
-        ::testing::Values(
-            "mecanum", "omni", "ackermann", "acker", "four_ws4wd", "4ws4wd",
-            "four_wheel_steer", "unsupported", "Diff_Drive", " diff_drive", "diff_drive ", ""));
+    INSTANTIATE_TEST_SUITE_P(UnsupportedTypes, UnsupportedChassisTypeTest,
+                             ::testing::Values("mecanum", "omni", "ackermann", "acker",
+                                               "four_ws4wd", "4ws4wd", "four_wheel_steer",
+                                               "unsupported", "Diff_Drive", " diff_drive",
+                                               "diff_drive ", ""));
 
     TEST_F(ChassisHardwareInterfaceTest, OnInit_MissingWheelJoint_ReturnsError)
     {
@@ -175,5 +174,5 @@ namespace robot_hardware
       EXPECT_EQ(hardware.on_init(params), hardware_interface::CallbackReturn::ERROR);
     }
 
-  } // namespace
-} // namespace robot_hardware
+  }  // namespace
+}  // namespace robot_hardware
