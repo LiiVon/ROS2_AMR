@@ -1,18 +1,60 @@
+# 将轮式里程计和 IMU 两种传感器的数据融合起来，得到更加稳定、可靠的机器人运动状态估计
 ekf_filter_node:
   ros__parameters:
-    frequency: 30.0
-    two_d_mode: true
-    publish_tf: true
+    frequency: 30.0 # EKF以 30Hz 输出状态估计
+    two_d_mode: true # 使用二维平面运动模式
+    publish_tf: true # 发布机器人坐标变换 TF
+
+    # 坐标系配置
     map_frame: map
     odom_frame: odom
     base_link_frame: base_footprint
+
+    # 表示 EKF 负责估计机器人在局部里程计坐标系中的运动 odom → base_footprint
+    # EKF：负责机器人短期连续运动估计。
+    # SLAM / AMCL：负责机器人在全局地图中的定位。
     world_frame: odom
+
+    # 表示 EKF 订阅 /wheel/odom 话题
     odom0: /wheel/odom
-    odom0_config: [false, false, false, false, false, false,
-                   true, true, false, false, false, true,
-                   false, false, false]
+    odom0_config:
+      [
+        false,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+      ]
+
+    # 表示订阅 IMU 数据
     imu0: /imu/data
-    imu0_config: [false, false, false, false, false, true,
-                  false, false, false, false, false, true,
-                  true, false, false]
+    imu0_config:
+      [
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        false,
+        false,
+        false,
+        false,
+        false,
+        true,
+        true,
+        false,
+        false,
+      ]
+    # 去除重力加速度
     imu0_remove_gravitational_acceleration: true

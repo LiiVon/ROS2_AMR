@@ -4,7 +4,6 @@ from launch.substitutions import Command, LaunchConfiguration, PathJoinSubstitut
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
-
 def generate_launch_description():
     backend = LaunchConfiguration("backend")
     dev = LaunchConfiguration("dev")
@@ -17,9 +16,11 @@ def generate_launch_description():
     geometry_file = LaunchConfiguration("geometry_file")
     calibration_file = LaunchConfiguration("calibration_file")
 
+    # 生成机器人描述
     robot_description_file = PathJoinSubstitution(
         [FindPackageShare("robot_description"), "urdf", "robot.urdf.xacro"]
     )
+    # Launch 文件把底盘硬件配置传进 Xacro，Xacro 再生成包含 ros2_control 硬件配置的机器人描述
     robot_description = {
         "robot_description": Command(
             [
@@ -63,7 +64,9 @@ def generate_launch_description():
             DeclareLaunchArgument("port", default_value="9000"),
             DeclareLaunchArgument("protocol", default_value="text"),
             DeclareLaunchArgument("geometry_file", default_value=default_geometry_file),
-            DeclareLaunchArgument("calibration_file", default_value=default_calibration_file),
+            DeclareLaunchArgument(
+                "calibration_file", default_value=default_calibration_file
+            ),
             DeclareLaunchArgument(
                 "chassis_type",
                 default_value="diff_drive",
@@ -75,9 +78,14 @@ def generate_launch_description():
             DeclareLaunchArgument(
                 "controllers_file",
                 default_value=PathJoinSubstitution(
-                    [FindPackageShare("robot_hardware"), "config", "ros2_control_controllers.yaml"]
+                    [
+                        FindPackageShare("robot_hardware"),
+                        "config",
+                        "ros2_control_controllers.yaml",
+                    ]
                 ),
             ),
+            # 启动机器人状态发布节点，并将刚刚生成的 robot_description 传进去
             Node(
                 package="robot_state_publisher",
                 executable="robot_state_publisher",
@@ -104,3 +112,4 @@ def generate_launch_description():
             ),
         ]
     )
+    

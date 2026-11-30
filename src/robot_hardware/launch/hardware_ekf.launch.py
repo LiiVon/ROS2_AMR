@@ -4,7 +4,12 @@ from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
+# 底盘驱动与传感器融合启动文件
 
+# chassis_driver_node ：底盘驱动：串口 / UDP 通信，读取底盘里程计和 IMU 数据
+# ekf_node ：robot_localization：融合轮式里程计与 IMU
+# odom_path_recorder_node：记录机器人运动轨迹
+# fake_scan_node ：独立运行，模拟激光雷达数据
 def generate_launch_description():
     backend = LaunchConfiguration("backend")
     dev = LaunchConfiguration("dev")

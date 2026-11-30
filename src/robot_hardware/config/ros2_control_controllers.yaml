@@ -1,9 +1,11 @@
-controller_manager:
+# 将 ROS2 的速度指令转换成左右车轮的转速指令，
+# 并通过底层硬件接口控制机器人运动，同时根据车轮反馈计算里程计
+controller_manager:   # 控制器生命周期管理、硬件接口调度
   ros__parameters:
-    update_rate: 50
-    joint_state_broadcaster:
+    update_rate: 50  # 50Hz
+    joint_state_broadcaster:  # 发布关节状态
       type: joint_state_broadcaster/JointStateBroadcaster
-    diff_drive_controller:
+    diff_drive_controller:    # 差速运动控制
       type: diff_drive_controller/DiffDriveController
 
 diff_drive_controller:

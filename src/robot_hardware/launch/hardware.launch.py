@@ -5,7 +5,9 @@ from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, Pyth
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
-
+# chassis_driver_node ：底盘通信、运动学计算、里程计发布、TF 发布
+# odom_path_recorder_node ：订阅 /odom，记录机器人运动轨迹
+# fake_scan_node ：当 sensor_source=fake 时才启动
 def generate_launch_description():
     backend = LaunchConfiguration("backend")
     dev = LaunchConfiguration("dev")

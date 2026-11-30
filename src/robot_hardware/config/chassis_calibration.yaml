@@ -1,9 +1,11 @@
+# 在启动 chassis_driver_node 节点时，向它传递底盘的运行参数
 chassis_driver_node:
-  ros__parameters:
-    calibration_profile: nominal_reference
+  ros__parameters: # ROS2 参数配置的固定标识，告诉 ROS2，下面的内容是该节点的参数
+    calibration_profile: nominal_reference # 使用的校准配置名称
     wheel_diameter_m: 0.15
     wheel_base_m: 0.42
     track_width_m: 0.43
+    # 编码器缩放系数
     left_encoder_scale: 1.0
     right_encoder_scale: 1.0
     left_direction_sign: 1

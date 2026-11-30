@@ -2,6 +2,8 @@
  * @file odom_path_recorder_node.cpp
  * @brief 里程计路径记录器节点（节点入口层）。
  * @details 所属包：`robot_hardware`；所在层次：节点入口层。
+ * 订阅机器人发布的里程计数据，提取机器人每个时刻的位置，按一定距离间隔保存起来，
+ * 最终形成一条机器人运动轨迹，并发布给 RViz 等工具显示
  */
 
 #include <cmath>

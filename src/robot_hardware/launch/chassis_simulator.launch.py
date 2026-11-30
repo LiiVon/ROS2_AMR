@@ -3,7 +3,10 @@ from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node
 
-
+# 执行 Launch 文件 
+# 声明三个可配置参数及默认值
+# 读取启动时传入的参数值
+# 启动 chassis_simulator_node，并传递参数
 def generate_launch_description():
     bind_host = LaunchConfiguration("bind_host")
     port = LaunchConfiguration("port")
