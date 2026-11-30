@@ -1,6 +1,7 @@
 /**
  * @file path_publisher_node.cpp
  * @brief 路径发布器节点（节点入口层）。
+ * 从路径文件中读取一系列路径点，将它们组织成 ROS2 的 nav_msgs/msg/Path 消息，然后以固定频率发布给路径跟踪控制器
  * @details 所属包：`robot_path_tracking`；所在层次：节点入口层。
  */
 
@@ -41,6 +42,7 @@ public:
   PathPublisherNode()
       : Node("path_publisher_node")
   {
+    // path_file_ 存储一系列 x、y、yaw 路径点
     path_file_ = declare_parameter<std::string>("path_file", "");
     frame_id_ = declare_parameter<std::string>("frame_id", "map");
     publish_rate_hz_ = declare_parameter<double>("publish_rate_hz", 2.0);
@@ -51,9 +53,15 @@ public:
                   publish_rate_hz_);
       publish_rate_hz_ = 2.0;
     }
+
+    // 读取文件，解析路径点
     LoadPath();
+
+    // 组织成 ROS2 路径消息
     publisher_ = create_publisher<nav_msgs::msg::Path>(topics::kReferencePath, 1);
     const auto period = std::chrono::duration<double>(1.0 / publish_rate_hz_);
+
+    // 定时发布 topics::kReferencePath
     timer_ = create_wall_timer(std::chrono::duration_cast<std::chrono::milliseconds>(period),
                                [this]()
                                {

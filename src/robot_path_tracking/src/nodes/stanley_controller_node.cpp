@@ -1,6 +1,7 @@
 /**
  * @file stanley_controller_node.cpp
  * @brief Stanley控制器节点（节点入口层）。
+ * 关注机器人距离路径偏了多少，以及机器人朝向和路径方向差了多少，然后综合修正
  * @details 所属包：`robot_path_tracking`；所在层次：节点入口层。
  */
 

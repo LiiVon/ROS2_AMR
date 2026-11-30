@@ -34,6 +34,8 @@ public:
     max_angular_speed_ = declare_parameter<double>("max_angular_speed", 1.2);
     goal_tolerance_ = std::max(0.0, declare_parameter<double>("goal_tolerance", 0.10));
     odom_timeout_ms_ = declare_parameter<int>("odom_timeout_ms", 300);
+
+    // 订阅参考路径 + 机器人里程计
     odom_subscription_ =
         create_subscription<nav_msgs::msg::Odometry>(topics::kOdom, 10,
                                                      [this](nav_msgs::msg::Odometry::SharedPtr msg)
@@ -48,6 +50,8 @@ public:
                                                  {
                                                    path_ = msg;
                                                  });
+    // 找最近点 → 找前视目标点 → 计算曲率 → 计算速度
+    // 发布控制指令 + 发布误差
     cmd_publisher_ = create_publisher<geometry_msgs::msg::Twist>(topics::kTrackingCmdVel, 10);
     error_publisher_ =
         create_publisher<robot_interfaces_core::msg::TrackingError>(topics::kTrackingError, 10);

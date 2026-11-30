@@ -1,10 +1,15 @@
 /**
  * @file tracking_math.hpp
  * @brief 跟踪数学（纯算法层）。
+ * 假设机器人要沿着一条参考路径行驶,控制器需要不断回答几个问题:
+ * 机器人当前相对于路径偏左还是偏右？偏了多少？
+参考路径上的某个目标点是在机器人前方还是后方？
+机器人当前是否已经到达路径终点？
+两个方向角之间的差值应该如何表示？
  * @details 所属包：`robot_path_tracking`；所在层次：纯算法层。
  */
 
-#pragma once
+#pragma once 
 
 #include <algorithm>
 #include <cstddef>
@@ -14,7 +19,7 @@ namespace robot_path_tracking
 {
 
   /**
-   * @brief 归一化角度。
+   * @brief 将角度限制在合理范围内
    * @param angle 数值参数
    * @return 计算结果（数值）。
    */
@@ -28,7 +33,7 @@ namespace robot_path_tracking
   }
 
   /**
-   * @brief SignedLateralError。
+   * @brief 计算机器人相对路径的横向偏差
    * @param path_x 数值参数
    * @param path_y 数值参数
    * @param path_yaw 数值参数
@@ -45,7 +50,7 @@ namespace robot_path_tracking
   }
 
   /**
-   * @brief ForwardProjection。
+   * @brief 计算目标点在机器人前进方向上的投影
    * @param robot_yaw 数值参数
    * @param dx 数值参数
    * @param dy 数值参数
@@ -57,7 +62,7 @@ namespace robot_path_tracking
   }
 
   /**
-   * @brief 判断是否 IsFinalWaypointReached。
+   * @brief 判断机器人是否到达最后一个路径点
    * @param nearest_index 索引
    * @param path_size 数量/尺寸
    * @param distance_to_goal 数值参数
