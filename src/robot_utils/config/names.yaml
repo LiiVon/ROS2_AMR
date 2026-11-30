@@ -1,0 +1,366 @@
+# 话题名/服务名的唯一来源（single source of truth）。
+# 生成：python3 tools/gen_names.py
+# 产物：topic_names.hpp / service_names.hpp / robot_utils_py/names.py，勿手改生成物。
+
+topics:
+  - group: 底盘
+    items:
+      - const: kChassisState
+        name: "/chassis/state"
+        comment: "底盘状态：连接/故障码/电压"
+      - const: kChassisOdomPath
+        name: "/chassis/odom_path"
+        comment: "里程计轨迹（Path），odom_path_recorder_node 发布"
+  - group: 传感器
+    items:
+      - const: kScan
+        name: "/scan"
+        comment: "激光扫描（已过滤），laser_filter_node 发布"
+      - const: kSimScan
+        name: "/sim/scan"
+        comment: "仿真原始扫描"
+      - const: kImu
+        name: "/imu/data"
+        comment: "IMU 数据，供 EKF 融合"
+      - const: kSimImu
+        name: "/sim/imu"
+        comment: "仿真 IMU 原始数据"
+      - const: kImuRawBytes
+        name: "/imu/raw_bytes"
+        comment: "100D4 原始字节流（串口桥 → 解析节点）"
+      - const: kImuCalibrationState
+        name: "/imu/calibration_state"
+        comment: "磁力校准状态文本"
+  - group: 里程计
+    items:
+      - const: kOdom
+        name: "/odom"
+        comment: "里程计位姿与速度（driver 或 EKF 发布，二者互斥）"
+      - const: kWheelOdom
+        name: "/wheel/odom"
+        comment: "纯轮速里程计，未经 EKF 融合"
+      - const: kFilteredOdom
+        name: "/odometry/filtered"
+        comment: "EKF（robot_localization）融合后的里程计"
+      - const: kGazeboOdom
+        name: "/model/mobile_robot/odometry"
+        comment: "Gazebo 模型里程计（仿真专用）"
+  - group: 速度指令链路
+    items:
+      - const: kCmdVel
+        name: "/cmd_vel"
+        comment: "唯一最终速度指令，仅安全闸门发布"
+      - const: kCmdVelMuxed
+        name: "/cmd_vel/muxed"
+        comment: "仲裁输出，mux → 安全闸门"
+      - const: kNav2CmdVel
+        name: "/cmd_vel/nav2"
+        comment: "导航源（优先级 40）"
+      - const: kTrackingCmdVel
+        name: "/cmd_vel/tracking"
+        comment: "路径跟踪源（优先级 60）"
+      - const: kTeleopCmdVel
+        name: "/cmd_vel/teleop"
+        comment: "遥控源（优先级 100）"
+      - const: kVirtualRcCmdVel
+        name: "/cmd_vel/virtual_rc"
+        comment: "虚拟遥控输入（键盘/仿真运动）"
+      - const: kRobot2CmdVel
+        name: "/robot_2/cmd_vel"
+        comment: "仿真第二台车速度指令"
+  - group: 遥控/接管
+    items:
+      - const: kTeleopJoy
+        name: "/teleop/joy"
+        comment: "虚拟摇杆轴值"
+      - const: kTeleopManualState
+        name: "/teleop/manual_state"
+        comment: "人工接管标志"
+      - const: kTeleopTakeover
+        name: "/teleop/takeover"
+        comment: "接管状态副本"
+      - const: kTeleopTakeoverLock
+        name: "/teleop/takeover_lock"
+        comment: "twist_mux 锁通道"
+      - const: kTeleopActiveSource
+        name: "/teleop/active_source"
+        comment: "当前生效指令源描述"
+  - group: 系统与安全
+    items:
+      - const: kSystemHealth
+        name: "/system/health"
+        comment: "单一健康结论"
+      - const: kSystemFaultState
+        name: "/system/fault_state"
+        comment: "故障监督器状态机输出"
+      - const: kSystemEmergencyStop
+        name: "/system/emergency_stop"
+        comment: "急停状态"
+  - group: 导航
+    items:
+      - const: kNavigationTaskState
+        name: "/navigation/task_state"
+        comment: "导航任务状态"
+      - const: kNavigationTaskStatus
+        name: "/navigation/task_status"
+        comment: "任务进度（当前/总路点）"
+      - const: kNavigationCurrentGoal
+        name: "/navigation/current_goal"
+        comment: "当前目标点（transient_local）"
+      - const: kNavigationCurrentPath
+        name: "/navigation/current_path"
+        comment: "当前参考路径（transient_local）"
+      - const: kNavigationSafetyState
+        name: "/navigation/safety_state"
+        comment: "运行期安全状态"
+      - const: kNavigationLocalizationHealth
+        name: "/navigation/localization_health"
+        comment: "定位健康度"
+      - const: kNavigationMapState
+        name: "/navigation/map_state"
+        comment: "当前激活地图"
+      - const: kNavigationMapCatalog
+        name: "/navigation/map_catalog"
+        comment: "可用地图清单"
+      - const: kNavigationMapZones
+        name: "/navigation/map_zones"
+        comment: "语义区域（限速/禁行）"
+  - group: 路径跟踪
+    items:
+      - const: kReferencePath
+        name: "/tracking/reference_path"
+        comment: "参考路径，path_publisher → 控制器"
+      - const: kTrackingError
+        name: "/tracking/error"
+        comment: "跟踪误差，控制器 → experiment_runner"
+  - group: 业务与仿真
+    items:
+      - const: kFacilityPayloadState
+        name: "/facility/payload_state"
+        comment: "载具状态"
+      - const: kExperimentStatistics
+        name: "/experiment/statistics"
+        comment: "实验结果统计"
+      - const: kSimMarkers
+        name: "/sim/markers"
+        comment: "仿真可视化标记"
+      - const: kSimTimeline
+        name: "/sim/timeline"
+        comment: "仿真演示时间线文本"
+      - const: kRobot2Odom
+        name: "/robot_2/odom"
+        comment: "仿真第二台车里程计"
+
+services:
+  - group: business
+    items:
+      - const: kBusinessCancelWorkflow
+        name: "/business/cancel_workflow"
+      - const: kBusinessConfirmDropoff
+        name: "/business/confirm_dropoff"
+      - const: kBusinessConfirmPick
+        name: "/business/confirm_pick"
+      - const: kBusinessGetFulfillmentStatus
+        name: "/business/get_fulfillment_status"
+      - const: kBusinessGetOperatorSnapshot
+        name: "/business/get_operator_snapshot"
+      - const: kBusinessGetWorkflowStatus
+        name: "/business/get_workflow_status"
+      - const: kBusinessListOrderTypes
+        name: "/business/list_order_types"
+      - const: kBusinessListScenarioTasks
+        name: "/business/list_scenario_tasks"
+      - const: kBusinessListScenarioWorkflows
+        name: "/business/list_scenario_workflows"
+      - const: kBusinessPauseWorkflow
+        name: "/business/pause_workflow"
+      - const: kBusinessReportShortPick
+        name: "/business/report_short_pick"
+      - const: kBusinessResumeWorkflow
+        name: "/business/resume_workflow"
+      - const: kBusinessSubmitOrder
+        name: "/business/submit_order"
+        comment: "---------------- chassis ----------------"
+  - group: chassis
+    items:
+      - const: kChassisClearOdometry
+        name: "/chassis/clear_odometry"
+      - const: kChassisResetOdomPath
+        name: "/chassis/reset_odom_path"
+      - const: kChassisSetMode
+        name: "/chassis/set_mode"
+        comment: "---------------- facility ----------------"
+  - group: facility
+    items:
+      - const: kFacilityConfirmLoad
+        name: "/facility/confirm_load"
+      - const: kFacilityConfirmStationAction
+        name: "/facility/confirm_station_action"
+      - const: kFacilityConfirmUnload
+        name: "/facility/confirm_unload"
+      - const: kFacilityExecuteAction
+        name: "/facility/execute_action"
+      - const: kFacilityExecuteTopModuleAction
+        name: "/facility/execute_top_module_action"
+      - const: kFacilityGetDoorState
+        name: "/facility/get_door_state"
+      - const: kFacilityGetLiftState
+        name: "/facility/get_lift_state"
+      - const: kFacilityGetPendingConfirmations
+        name: "/facility/get_pending_confirmations"
+      - const: kFacilityListResources
+        name: "/facility/list_resources"
+      - const: kFacilityRejectStationAction
+        name: "/facility/reject_station_action"
+      - const: kFacilityReleaseLiftSession
+        name: "/facility/release_lift_session"
+      - const: kFacilityReleaseResource
+        name: "/facility/release_resource"
+      - const: kFacilityRequestLiftSession
+        name: "/facility/request_lift_session"
+      - const: kFacilityRequestStationConfirmation
+        name: "/facility/request_station_confirmation"
+      - const: kFacilityReserveResource
+        name: "/facility/reserve_resource"
+      - const: kFacilitySetPayloadLoaded
+        name: "/facility/set_payload_loaded"
+        comment: "---------------- fleet ----------------"
+  - group: fleet
+    items:
+      - const: kFleetListRobots
+        name: "/fleet/list_robots"
+      - const: kFleetPreviewStationTask
+        name: "/fleet/preview_station_task"
+      - const: kFleetSubmitStationTask
+        name: "/fleet/submit_station_task"
+      - const: kFleetUpdateRemoteTask
+        name: "/fleet/update_remote_task"
+      - const: kFleetUpdateRobotState
+        name: "/fleet/update_robot_state"
+        comment: "---------------- mission ----------------"
+  - group: mission
+    items:
+      - const: kMissionBlockRoute
+        name: "/mission/block_route"
+      - const: kMissionCancel
+        name: "/mission/cancel"
+      - const: kMissionCancelProfile
+        name: "/mission/cancel_profile"
+      - const: kMissionCancelQueued
+        name: "/mission/cancel_queued"
+      - const: kMissionCancelStationBatch
+        name: "/mission/cancel_station_batch"
+      - const: kMissionClearReservation
+        name: "/mission/clear_reservation"
+      - const: kMissionDetectDeadlock
+        name: "/mission/detect_deadlock"
+      - const: kMissionEnqueue
+        name: "/mission/enqueue"
+      - const: kMissionEstimateCost
+        name: "/mission/estimate_cost"
+      - const: kMissionEstimateStationSequence
+        name: "/mission/estimate_station_sequence"
+      - const: kMissionEstimateStationTransport
+        name: "/mission/estimate_station_transport"
+      - const: kMissionGetDockState
+        name: "/mission/get_dock_state"
+      - const: kMissionGetRecoveryState
+        name: "/mission/get_recovery_state"
+      - const: kMissionListDocks
+        name: "/mission/list_docks"
+      - const: kMissionListEvents
+        name: "/mission/list_events"
+      - const: kMissionListReservations
+        name: "/mission/list_reservations"
+      - const: kMissionListStationRoutes
+        name: "/mission/list_station_routes"
+      - const: kMissionListStations
+        name: "/mission/list_stations"
+      - const: kMissionPause
+        name: "/mission/pause"
+      - const: kMissionPauseProfile
+        name: "/mission/pause_profile"
+      - const: kMissionPreempt
+        name: "/mission/preempt"
+      - const: kMissionReloadProfile
+        name: "/mission/reload_profile"
+      - const: kMissionReprioritize
+        name: "/mission/reprioritize"
+      - const: kMissionReprioritizeBatch
+        name: "/mission/reprioritize_batch"
+      - const: kMissionRequestCharging
+        name: "/mission/request_charging"
+      - const: kMissionRequestDocking
+        name: "/mission/request_docking"
+      - const: kMissionRequestOpportunityCharging
+        name: "/mission/request_opportunity_charging"
+      - const: kMissionRequestUndocking
+        name: "/mission/request_undocking"
+      - const: kMissionResetRecoveryState
+        name: "/mission/reset_recovery_state"
+      - const: kMissionResume
+        name: "/mission/resume"
+      - const: kMissionResumeProfile
+        name: "/mission/resume_profile"
+      - const: kMissionReturnToDock
+        name: "/mission/return_to_dock"
+      - const: kMissionStartProfile
+        name: "/mission/start_profile"
+      - const: kMissionSubmitStationBatch
+        name: "/mission/submit_station_batch"
+      - const: kMissionSubmitStationSequence
+        name: "/mission/submit_station_sequence"
+      - const: kMissionSubmitStationTransport
+        name: "/mission/submit_station_transport"
+      - const: kMissionUnblockRoute
+        name: "/mission/unblock_route"
+        comment: "---------------- navigation ----------------"
+  - group: navigation
+    items:
+      - const: kNavigationClearObstacle
+        name: "/navigation/clear_obstacle"
+      - const: kNavigationEvaluatePosition
+        name: "/navigation/evaluate_position"
+      - const: kNavigationGetStatistics
+        name: "/navigation/get_statistics"
+      - const: kNavigationListMapZones
+        name: "/navigation/list_map_zones"
+      - const: kNavigationListMaps
+        name: "/navigation/list_maps"
+      - const: kNavigationReportObstacle
+        name: "/navigation/report_obstacle"
+      - const: kNavigationRequestRelocalization
+        name: "/navigation/request_relocalization"
+      - const: kNavigationSetActiveMap
+        name: "/navigation/set_active_map"
+      - const: kNavigationSetInitialPose
+        name: "/navigation/set_initial_pose"
+      - const: kNavigationSetSpeedLimit
+        name: "/navigation/set_speed_limit"
+        comment: "---------------- sensors ----------------"
+  - group: sensors
+    items:
+      - const: kSensorsImuStartCalibration
+        name: "/sensors/imu/start_calibration"
+      - const: kSensorsImuStopCalibration
+        name: "/sensors/imu/stop_calibration"
+        comment: "---------------- site ----------------"
+  - group: site
+    items:
+      - const: kSiteActivate
+        name: "/site/activate"
+      - const: kSiteRollback
+        name: "/site/rollback"
+      - const: kSiteValidate
+        name: "/site/validate"
+        comment: "---------------- teleop ----------------"
+  - group: teleop
+    items:
+      - const: kTeleopClearEmergencyStop
+        name: "/teleop/clear_emergency_stop"
+      - const: kTeleopEnableEmergencyStop
+        name: "/teleop/enable_emergency_stop"
+      - const: kTeleopSetManualTakeover
+        name: "/teleop/set_manual_takeover"
+      - const: kTeleopSetSource
+        name: "/teleop/set_source"

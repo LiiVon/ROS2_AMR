@@ -18,6 +18,7 @@ from std_msgs.msg import Bool, String
 from launch_testing_ros import WaitForTopics
 from launch.substitutions import PathJoinSubstitution
 from launch_ros.substitutions import FindPackageShare
+from robot_utils_py.names import services, topics
 
 
 def generate_test_description():
@@ -27,7 +28,7 @@ def generate_test_description():
     twist_mux = launch_ros.actions.Node(
         package="twist_mux",
         executable="twist_mux",
-        remappings=[("/cmd_vel_out", "/cmd_vel/muxed")],
+        remappings=[("/cmd_vel_out", topics.kCmdVelMuxed)],
         parameters=[twist_mux_config],
         output="screen",
     )
@@ -36,7 +37,7 @@ def generate_test_description():
         executable="cmd_vel_safety_gate_node",
         parameters=[
             {
-                "input_topic": "/cmd_vel/muxed",
+                "input_topic": topics.kCmdVelMuxed,
                 "default_source": "teleop",
                 "watchdog_timeout_ms": 500,
             }
@@ -52,7 +53,7 @@ def generate_test_description():
     fake_scan = launch_ros.actions.Node(
         package="robot_sensors",
         executable="fake_scan_node",
-        parameters=[{"topic": "/scan"}],
+        parameters=[{"topic": topics.kScan}],
         output="screen",
     )
     tasks = launch_ros.actions.Node(
@@ -67,8 +68,8 @@ def generate_test_description():
                 # 不允许“只 sleep 就报成功”：开启基于 /odom 的真实仿真运动，
                 # 无里程计反馈时宁可失败也不假成功。
                 "simulated_motion_enabled": True,
-                "simulated_cmd_vel_topic": "/cmd_vel/nav2",
-                "simulated_odom_topic": "/odom",
+                "simulated_cmd_vel_topic": topics.kNav2CmdVel,
+                "simulated_odom_topic": topics.kOdom,
             }
         ],
         output="screen",
@@ -112,18 +113,18 @@ def generate_test_description():
 class TestMockBringup(unittest.TestCase):
     def test_required_topics_publish(self):
         required_topics = [
-            ("/teleop/active_source", String),
-            ("/system/emergency_stop", Bool),
-            ("/scan", LaserScan),
-            ("/imu/data", Imu),
-            ("/odom", Odometry),
-            ("/wheel/odom", Odometry),
-            ("/navigation/task_status", TaskStatus),
-            ("/navigation/task_state", RobotState),
-            ("/system/health", RobotState),
-            ("/system/fault_state", RobotState),
+            (topics.kTeleopActiveSource, String),
+            (topics.kSystemEmergencyStop, Bool),
+            (topics.kScan, LaserScan),
+            (topics.kImu, Imu),
+            (topics.kOdom, Odometry),
+            (topics.kWheelOdom, Odometry),
+            (topics.kNavigationTaskStatus, TaskStatus),
+            (topics.kNavigationTaskState, RobotState),
+            (topics.kSystemHealth, RobotState),
+            (topics.kSystemFaultState, RobotState),
             ("/diagnostics", DiagnosticArray),
-            ("/chassis/state", ChassisState),
+            (topics.kChassisState, ChassisState),
         ]
         wait_for_topics = WaitForTopics(required_topics, timeout=10.0)
         try:
@@ -133,15 +134,15 @@ class TestMockBringup(unittest.TestCase):
 
     def test_required_services_available(self):
         required_services = {
-            "/teleop/set_source",
-            "/teleop/enable_emergency_stop",
-            "/teleop/clear_emergency_stop",
-            "/chassis/clear_odometry",
-            "/navigation/get_statistics",
-            "/mission/pause",
-            "/mission/resume",
-            "/mission/cancel",
-            "/chassis/set_mode",
+            services.kTeleopSetSource,
+            services.kTeleopEnableEmergencyStop,
+            services.kTeleopClearEmergencyStop,
+            services.kChassisClearOdometry,
+            services.kNavigationGetStatistics,
+            services.kMissionPause,
+            services.kMissionResume,
+            services.kMissionCancel,
+            services.kChassisSetMode,
         }
         context = rclpy.Context()
         rclpy.init(context=context)
@@ -170,7 +171,7 @@ class TestMockBringup(unittest.TestCase):
         latest_health = {"state": None, "message": None}
         sub = node.create_subscription(
             RobotState,
-            "/system/health",
+            topics.kSystemHealth,
             lambda msg: latest_health.update({"state": msg.state, "message": msg.message}),
             10,
         )

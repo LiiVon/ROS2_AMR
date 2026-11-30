@@ -19,6 +19,7 @@ from rclpy.qos import QoSReliabilityPolicy
 from sensor_msgs.msg import LaserScan
 
 from launch_testing_ros import WaitForTopics
+from robot_utils_py.names import topics
 
 
 def _static_base_tf_node():
@@ -113,7 +114,7 @@ def generate_test_description():
     fake_scan = launch_ros.actions.Node(
         package="robot_sensors",
         executable="fake_scan_node",
-        parameters=[{"topic": "/scan"}],
+        parameters=[{"topic": topics.kScan}],
         output="screen",
     )
     nav_launch = launch.substitutions.PathJoinSubstitution(
@@ -153,8 +154,8 @@ class TestNav2MockRuntime(unittest.TestCase):
     def test_nav2_core_services_are_available(self):
         _wait_for_topics(
             [
-                ("/scan", LaserScan),
-                ("/odom", Odometry),
+                (topics.kScan, LaserScan),
+                (topics.kOdom, Odometry),
             ],
             timeout_sec=20.0,
         )
@@ -184,8 +185,8 @@ class TestNav2MockRuntime(unittest.TestCase):
     def test_nav2_mock_runtime_topics_remain_available(self):
         _wait_for_topics(
             [
-                ("/scan", LaserScan),
-                ("/odom", Odometry),
+                (topics.kScan, LaserScan),
+                (topics.kOdom, Odometry),
             ],
             timeout_sec=30.0,
         )

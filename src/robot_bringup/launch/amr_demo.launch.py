@@ -5,6 +5,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
+from robot_utils_py.names import topics
 
 
 def generate_launch_description():
@@ -86,8 +87,8 @@ def generate_launch_description():
                         "use_nav2_action": False,
                         "simulate_without_nav2": True,
                         "simulated_motion_enabled": True,
-                        "simulated_cmd_vel_topic": "/cmd_vel/virtual_rc",
-                        "simulated_odom_topic": "/model/mobile_robot/odometry",
+                        "simulated_cmd_vel_topic": topics.kVirtualRcCmdVel,
+                        "simulated_odom_topic": topics.kGazeboOdom,
                         "simulated_goal_tolerance_m": 0.28,
                         "simulated_goal_timeout_s": 90.0,
                         "simulated_max_linear_mps": 0.65,

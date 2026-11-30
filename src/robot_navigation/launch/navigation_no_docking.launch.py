@@ -10,6 +10,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node, SetParameter
 from launch_ros.substitutions import FindPackageShare
+from robot_utils_py.names import topics
 
 
 def create_navigation_group(parameters, condition, leading_actions=None):
@@ -35,7 +36,7 @@ def create_navigation_group(parameters, condition, leading_actions=None):
                 output="screen",
                 parameters=parameters,
                 arguments=["--ros-args", "--log-level", log_level],
-                remappings=remappings + [("cmd_vel", "/cmd_vel/nav2")],
+                remappings=remappings + [("cmd_vel", topics.kNav2CmdVel)],
             ),
             Node(
                 package="nav2_planner",
@@ -53,7 +54,7 @@ def create_navigation_group(parameters, condition, leading_actions=None):
                 output="screen",
                 parameters=parameters,
                 arguments=["--ros-args", "--log-level", log_level],
-                remappings=remappings + [("cmd_vel", "/cmd_vel/nav2")],
+                remappings=remappings + [("cmd_vel", topics.kNav2CmdVel)],
             ),
             Node(
                 package="nav2_bt_navigator",

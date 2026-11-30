@@ -3,6 +3,7 @@ from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
+from robot_utils_py.names import services
 
 
 def generate_launch_description():
@@ -103,9 +104,9 @@ def generate_launch_description():
             DeclareLaunchArgument("use_sim_time", default_value="false"),
             DeclareLaunchArgument("server_timeout_ms", default_value="5000"),
             DeclareLaunchArgument("action_name", default_value="/mission/navigate_sequence"),
-            DeclareLaunchArgument("pause_service_name", default_value="/mission/pause"),
-            DeclareLaunchArgument("resume_service_name", default_value="/mission/resume"),
-            DeclareLaunchArgument("cancel_service_name", default_value="/mission/cancel"),
+            DeclareLaunchArgument("pause_service_name", default_value=services.kMissionPause),
+            DeclareLaunchArgument("resume_service_name", default_value=services.kMissionResume),
+            DeclareLaunchArgument("cancel_service_name", default_value=services.kMissionCancel),
             DeclareLaunchArgument("auto_start_queue", default_value="true"),
             DeclareLaunchArgument("return_to_dock_after_mission", default_value="false"),
             DeclareLaunchArgument("return_to_dock_on_low_battery", default_value="true"),

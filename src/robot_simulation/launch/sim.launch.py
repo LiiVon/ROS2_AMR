@@ -19,6 +19,7 @@ from launch.substitutions import Command, LaunchConfiguration, PathJoinSubstitut
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 import xacro
+from robot_utils_py.names import topics
 
 
 def _remove_generated_world(path):
@@ -281,7 +282,7 @@ def generate_launch_description():
                     {
                         "use_sim_time": True,
                         "input_topic": "/model/mobile_robot_2/odometry",
-                        "output_topic": "/robot_2/odom",
+                        "output_topic": topics.kRobot2Odom,
                         "odom_frame": "robot_2/odom",
                         "base_frame": "robot_2/base_footprint",
                     }
@@ -295,9 +296,9 @@ def generate_launch_description():
                 parameters=[
                     {
                         "use_sim_time": True,
-                        "cmd_vel_topic": "/robot_2/cmd_vel",
-                        "odom_topic": "/robot_2/odom",
-                        "main_odom_topic": "/odom",
+                        "cmd_vel_topic": topics.kRobot2CmdVel,
+                        "odom_topic": topics.kRobot2Odom,
+                        "main_odom_topic": topics.kOdom,
                         "linear_command_sign": 1.0,
                         "odom_yaw_sign": -1.0,
                         "angular_command_sign": -1.0,
@@ -310,8 +311,8 @@ def generate_launch_description():
                 executable="odom_path_recorder_node",
                 parameters=[
                     {
-                        "input_topic": "/odom",
-                        "output_topic": "/chassis/odom_path",
+                        "input_topic": topics.kOdom,
+                        "output_topic": topics.kChassisOdomPath,
                         "publish_period_ms": 250,
                     }
                 ],

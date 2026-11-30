@@ -15,6 +15,7 @@ from rclpy.executors import SingleThreadedExecutor
 from sensor_msgs.msg import LaserScan
 
 from launch_testing_ros import WaitForTopics
+from robot_utils_py.names import topics
 
 
 def _static_base_tf_node():
@@ -79,7 +80,7 @@ def generate_test_description():
     fake_scan = launch_ros.actions.Node(
         package="robot_sensors",
         executable="fake_scan_node",
-        parameters=[{"topic": "/scan"}],
+        parameters=[{"topic": topics.kScan}],
         output="screen",
     )
     slam_launch = launch.substitutions.PathJoinSubstitution(
@@ -115,8 +116,8 @@ class TestSlamMockRuntime(unittest.TestCase):
     def test_mock_sensor_topics_publish(self):
         wait_for_topics = WaitForTopics(
             [
-                ("/scan", LaserScan),
-                ("/odom", Odometry),
+                (topics.kScan, LaserScan),
+                (topics.kOdom, Odometry),
             ],
             timeout=10.0,
         )

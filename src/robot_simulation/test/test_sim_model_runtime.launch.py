@@ -19,6 +19,7 @@ from sensor_msgs.msg import Imu, LaserScan
 from tf2_ros import Buffer, TransformListener
 
 import launch_testing.actions
+from robot_utils_py.names import topics
 
 
 def generate_test_description():
@@ -104,17 +105,17 @@ class TestSimulationModelRuntime(unittest.TestCase):
                 )
             )
 
-        subscribe("/odom", Odometry, QoSProfile(depth=10))
-        subscribe("/robot_2/odom", Odometry, QoSProfile(depth=10))
-        subscribe("/scan", LaserScan, qos_profile_sensor_data)
+        subscribe(topics.kOdom, Odometry, QoSProfile(depth=10))
+        subscribe(topics.kRobot2Odom, Odometry, QoSProfile(depth=10))
+        subscribe(topics.kScan, LaserScan, qos_profile_sensor_data)
         subscribe("/robot_2/scan", LaserScan, qos_profile_sensor_data)
-        subscribe("/imu/data", Imu, qos_profile_sensor_data)
+        subscribe(topics.kImu, Imu, qos_profile_sensor_data)
         subscribe("/robot_2/imu/data", Imu, qos_profile_sensor_data)
 
         tf_buffer = Buffer(cache_time=Duration(seconds=10.0))
         tf_listener = TransformListener(tf_buffer, node, spin_thread=False)
-        main_command = node.create_publisher(Twist, "/cmd_vel/virtual_rc", 10)
-        robot2_command = node.create_publisher(Twist, "/robot_2/cmd_vel", 10)
+        main_command = node.create_publisher(Twist, topics.kVirtualRcCmdVel, 10)
+        robot2_command = node.create_publisher(Twist, topics.kRobot2CmdVel, 10)
 
         def spin_until(predicate, timeout_sec, failure_message):
             deadline = time.monotonic() + timeout_sec
@@ -148,11 +149,11 @@ class TestSimulationModelRuntime(unittest.TestCase):
                 executor.spin_once(timeout_sec=0.05)
 
         required_topics = {
-            "/odom",
-            "/robot_2/odom",
-            "/scan",
+            topics.kOdom,
+            topics.kRobot2Odom,
+            topics.kScan,
             "/robot_2/scan",
-            "/imu/data",
+            topics.kImu,
             "/robot_2/imu/data",
         }
         try:
@@ -162,19 +163,19 @@ class TestSimulationModelRuntime(unittest.TestCase):
                 "simulation did not publish all odometry, laser and IMU topics",
             )
 
-            main_odom = messages["/odom"]
-            robot2_odom = messages["/robot_2/odom"]
+            main_odom = messages[topics.kOdom]
+            robot2_odom = messages[topics.kRobot2Odom]
             self.assertEqual(main_odom.header.frame_id, "odom")
             self.assertEqual(main_odom.child_frame_id, "base_footprint")
             self.assertEqual(robot2_odom.header.frame_id, "robot_2/odom")
             self.assertEqual(robot2_odom.child_frame_id, "robot_2/base_footprint")
             self.assertAlmostEqual(main_odom.pose.pose.position.z, 0.0, places=9)
             self.assertAlmostEqual(robot2_odom.pose.pose.position.z, 0.0, places=9)
-            self.assertEqual(messages["/scan"].header.frame_id, "lidar_link")
+            self.assertEqual(messages[topics.kScan].header.frame_id, "lidar_link")
             self.assertEqual(
                 messages["/robot_2/scan"].header.frame_id, "robot_2/lidar_link"
             )
-            self.assertEqual(messages["/imu/data"].header.frame_id, "imu_link")
+            self.assertEqual(messages[topics.kImu].header.frame_id, "imu_link")
             self.assertEqual(
                 messages["/robot_2/imu/data"].header.frame_id,
                 "robot_2/imu_link",
@@ -200,7 +201,7 @@ class TestSimulationModelRuntime(unittest.TestCase):
                 )
 
             def forward_scan_range():
-                scan = messages.get("/scan")
+                scan = messages.get(topics.kScan)
                 if scan is None or scan.angle_increment == 0.0:
                     return None
                 zero_index = round((0.0 - scan.angle_min) / scan.angle_increment)
@@ -214,31 +215,31 @@ class TestSimulationModelRuntime(unittest.TestCase):
                 15.0,
                 "front laser range did not converge to the modeled east wall",
             )
-            scan = messages["/scan"]
+            scan = messages[topics.kScan]
             zero_index = round((0.0 - scan.angle_min) / scan.angle_increment)
             self.assertGreaterEqual(zero_index, 0)
             self.assertLess(zero_index, len(scan.ranges))
             self.assertGreater(scan.ranges[zero_index], 4.60)
             self.assertLess(scan.ranges[zero_index], 4.90)
 
-            main_start = messages["/odom"]
-            robot2_start = messages["/robot_2/odom"]
+            main_start = messages[topics.kOdom]
+            robot2_start = messages[topics.kRobot2Odom]
             forward = Twist()
             forward.linear.x = 0.25
             publish_for(main_command, forward, 1.0)
             spin_until(
                 lambda: math.hypot(
-                    messages["/odom"].pose.pose.position.x
+                    messages[topics.kOdom].pose.pose.position.x
                     - main_start.pose.pose.position.x,
-                    messages["/odom"].pose.pose.position.y
+                    messages[topics.kOdom].pose.pose.position.y
                     - main_start.pose.pose.position.y,
                 )
                 > 0.12,
                 5.0,
                 "main robot did not move through the virtual RC command chain",
             )
-            main_after = messages["/odom"]
-            robot2_after = messages["/robot_2/odom"]
+            main_after = messages[topics.kOdom]
+            robot2_after = messages[topics.kRobot2Odom]
             main_distance = math.hypot(
                 main_after.pose.pose.position.x - main_start.pose.pose.position.x,
                 main_after.pose.pose.position.y - main_start.pose.pose.position.y,
@@ -253,22 +254,22 @@ class TestSimulationModelRuntime(unittest.TestCase):
                 abs(_angle_delta(_yaw(robot2_after), _yaw(robot2_start))), 0.02
             )
 
-            main_before_robot2 = messages["/odom"]
-            robot2_before_turn = messages["/robot_2/odom"]
+            main_before_robot2 = messages[topics.kOdom]
+            robot2_before_turn = messages[topics.kRobot2Odom]
             turn = Twist()
             turn.angular.z = 0.4
             publish_for(robot2_command, turn, 0.8)
             spin_until(
                 lambda: abs(
                     _angle_delta(
-                        _yaw(messages["/robot_2/odom"]), _yaw(robot2_before_turn)
+                        _yaw(messages[topics.kRobot2Odom]), _yaw(robot2_before_turn)
                     )
                 )
                 > 0.12,
                 5.0,
                 "second robot did not rotate through its isolated command topic",
             )
-            main_after_robot2 = messages["/odom"]
+            main_after_robot2 = messages[topics.kOdom]
             self.assertLess(
                 math.hypot(
                     main_after_robot2.pose.pose.position.x

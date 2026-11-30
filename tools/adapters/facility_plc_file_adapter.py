@@ -14,6 +14,7 @@ import re
 import subprocess
 import sys
 import time
+from robot_utils_py.names import services
 from pathlib import Path
 
 
@@ -41,7 +42,7 @@ def wait_finished(mission_id, timeout_sec):
                 "ros2",
                 "service",
                 "call",
-                "/mission/list_events",
+                services.kMissionListEvents,
                 "robot_interfaces_mission/srv/ListMissionEvents",
                 f"{{limit: 80, state_filter: FINISHED, mission_id_filter: {mission_id}}}",
             ]
@@ -91,7 +92,7 @@ def main():
             "ros2",
             "service",
             "call",
-            "/facility/execute_action",
+            services.kFacilityExecuteAction,
             "robot_interfaces_facility/srv/ExecuteFacilityAction",
             service_request,
         ]

@@ -3,6 +3,7 @@ from launch.actions import DeclareLaunchArgument
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
+from robot_utils_py.names import topics
 
 # 底盘驱动与传感器融合启动文件
 
@@ -44,7 +45,7 @@ def generate_launch_description():
                     [FindPackageShare("robot_hardware"), "config", "ekf.yaml"]
                 ),
             ),
-            DeclareLaunchArgument("ekf_output_topic", default_value="/odom"),
+            DeclareLaunchArgument("ekf_output_topic", default_value=topics.kOdom),
             Node(
                 package="robot_hardware",
                 executable="chassis_driver_node",
@@ -83,7 +84,7 @@ def generate_launch_description():
             Node(
                 package="robot_sensors",
                 executable="fake_scan_node",
-                parameters=[{"topic": "/scan"}],
+                parameters=[{"topic": topics.kScan}],
                 output="screen",
             ),
         ]

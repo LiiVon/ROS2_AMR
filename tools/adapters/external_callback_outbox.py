@@ -15,6 +15,7 @@ import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
 from urllib import request as urllib_request
+from robot_utils_py.names import services
 from urllib.error import URLError, HTTPError
 
 
@@ -89,7 +90,7 @@ def list_events(limit, state_filter, mission_id_filter):
             "ros2",
             "service",
             "call",
-            "/mission/list_events",
+            services.kMissionListEvents,
             "robot_interfaces_mission/srv/ListMissionEvents",
             request,
         ]

@@ -12,6 +12,7 @@ import json
 import re
 import subprocess
 import sys
+from robot_utils_py.names import services
 from pathlib import Path
 
 
@@ -61,21 +62,21 @@ def handle_action(action):
         return False, "FAILED", "order_id is required for workflow instant action", "", {}
     if normalized in ("pause", "pauseorder"):
         output = call_service(
-            "/business/pause_workflow",
+            services.kBusinessPauseWorkflow,
             "robot_interfaces_business/srv/PauseWorkflow",
             workflow_request(order_id, "pause_active"),
         )
         return response_bool(output, "success"), "FINISHED", "pause requested", output, {}
     if normalized in ("resume", "resumeorder"):
         output = call_service(
-            "/business/resume_workflow",
+            services.kBusinessResumeWorkflow,
             "robot_interfaces_business/srv/ResumeWorkflow",
             workflow_request(order_id, "resume_active"),
         )
         return response_bool(output, "success"), "FINISHED", "resume requested", output, {}
     if normalized in ("cancel", "cancelorder"):
         output = call_service(
-            "/business/cancel_workflow",
+            services.kBusinessCancelWorkflow,
             "robot_interfaces_business/srv/CancelWorkflow",
             workflow_request(order_id, "cancel_active"),
         )

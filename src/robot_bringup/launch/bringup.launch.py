@@ -5,6 +5,7 @@ from launch.launch_description_sources import PythonLaunchDescriptionSource
 from launch.substitutions import Command, LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
+from robot_utils_py.names import topics
 
 
 def generate_launch_description():
@@ -96,13 +97,13 @@ def generate_launch_description():
             Node(
                 package="robot_hardware",
                 executable="odom_path_recorder_node",
-                parameters=[{"input_topic": "/odom", "output_topic": "/chassis/odom_path"}],
+                parameters=[{"input_topic": topics.kOdom, "output_topic": topics.kChassisOdomPath}],
                 output="screen",
             ),
             Node(
                 package="robot_sensors",
                 executable="fake_scan_node",
-                parameters=[{"topic": "/scan"}],
+                parameters=[{"topic": topics.kScan}],
                 condition=IfCondition(use_fake_scan),
                 output="screen",
             ),
@@ -120,8 +121,8 @@ def generate_launch_description():
                         "nav2_server_timeout_ms": 300,
                         "simulate_without_nav2": True,
                         "simulated_motion_enabled": True,
-                        "simulated_cmd_vel_topic": "/cmd_vel/nav2",
-                        "simulated_odom_topic": "/odom",
+                        "simulated_cmd_vel_topic": topics.kNav2CmdVel,
+                        "simulated_odom_topic": topics.kOdom,
                     }
                 ],
                 output="screen",

@@ -1,12 +1,12 @@
 /**
  * @file service_names.hpp
- * @brief 全项目服务名常量（常量配置层）。
+ * @brief 全项目服务名常量（常量配置层，自动生成）。
  * @details 所属包：`robot_utils`；所在层次：常量配置层。
  *
- * 这里是**服务名的唯一来源**：节点 create_service / create_client 时必须引用本文件常量，
+ * 这里是**服务名的唯一来源**：`create_service` / `create_client` 必须引用本文件常量，
  * 不再手写 `"/business/submit_order"` 这类字面量（由 `tools/check_conventions.py` 把关）。
  *
- * 命名规则：`/<域>/<动作>`，不带版本前缀；常量名 = `k` + <域><动作> 的 PascalCase。
+ * 生成方式：`python3 tools/gen_names.py`，真源是 `config/names.yaml`，**勿手改本文件**。
  * 本文件只放字符串、不含接口类型，因此 `robot_utils` 的依赖方向不变。
  */
 
@@ -28,12 +28,14 @@ namespace robot_utils::services
   constexpr const char *kBusinessPauseWorkflow = "/business/pause_workflow";
   constexpr const char *kBusinessReportShortPick = "/business/report_short_pick";
   constexpr const char *kBusinessResumeWorkflow = "/business/resume_workflow";
-  constexpr const char *kBusinessSubmitOrder = "/business/submit_order";
+  constexpr const char *kBusinessSubmitOrder =
+      "/business/submit_order";  // ---------------- chassis ----------------
 
   // ---------------- chassis ----------------
   constexpr const char *kChassisClearOdometry = "/chassis/clear_odometry";
   constexpr const char *kChassisResetOdomPath = "/chassis/reset_odom_path";
-  constexpr const char *kChassisSetMode = "/chassis/set_mode";
+  constexpr const char *kChassisSetMode =
+      "/chassis/set_mode";  // ---------------- facility ----------------
 
   // ---------------- facility ----------------
   constexpr const char *kFacilityConfirmLoad = "/facility/confirm_load";
@@ -52,14 +54,16 @@ namespace robot_utils::services
   constexpr const char *kFacilityRequestStationConfirmation =
       "/facility/request_station_confirmation";
   constexpr const char *kFacilityReserveResource = "/facility/reserve_resource";
-  constexpr const char *kFacilitySetPayloadLoaded = "/facility/set_payload_loaded";
+  constexpr const char *kFacilitySetPayloadLoaded =
+      "/facility/set_payload_loaded";  // ---------------- fleet ----------------
 
   // ---------------- fleet ----------------
   constexpr const char *kFleetListRobots = "/fleet/list_robots";
   constexpr const char *kFleetPreviewStationTask = "/fleet/preview_station_task";
   constexpr const char *kFleetSubmitStationTask = "/fleet/submit_station_task";
   constexpr const char *kFleetUpdateRemoteTask = "/fleet/update_remote_task";
-  constexpr const char *kFleetUpdateRobotState = "/fleet/update_robot_state";
+  constexpr const char *kFleetUpdateRobotState =
+      "/fleet/update_robot_state";  // ---------------- mission ----------------
 
   // ---------------- mission ----------------
   constexpr const char *kMissionBlockRoute = "/mission/block_route";
@@ -99,7 +103,8 @@ namespace robot_utils::services
   constexpr const char *kMissionSubmitStationBatch = "/mission/submit_station_batch";
   constexpr const char *kMissionSubmitStationSequence = "/mission/submit_station_sequence";
   constexpr const char *kMissionSubmitStationTransport = "/mission/submit_station_transport";
-  constexpr const char *kMissionUnblockRoute = "/mission/unblock_route";
+  constexpr const char *kMissionUnblockRoute =
+      "/mission/unblock_route";  // ---------------- navigation ----------------
 
   // ---------------- navigation ----------------
   constexpr const char *kNavigationClearObstacle = "/navigation/clear_obstacle";
@@ -111,16 +116,19 @@ namespace robot_utils::services
   constexpr const char *kNavigationRequestRelocalization = "/navigation/request_relocalization";
   constexpr const char *kNavigationSetActiveMap = "/navigation/set_active_map";
   constexpr const char *kNavigationSetInitialPose = "/navigation/set_initial_pose";
-  constexpr const char *kNavigationSetSpeedLimit = "/navigation/set_speed_limit";
+  constexpr const char *kNavigationSetSpeedLimit =
+      "/navigation/set_speed_limit";  // ---------------- sensors ----------------
 
   // ---------------- sensors ----------------
   constexpr const char *kSensorsImuStartCalibration = "/sensors/imu/start_calibration";
-  constexpr const char *kSensorsImuStopCalibration = "/sensors/imu/stop_calibration";
+  constexpr const char *kSensorsImuStopCalibration =
+      "/sensors/imu/stop_calibration";  // ---------------- site ----------------
 
   // ---------------- site ----------------
   constexpr const char *kSiteActivate = "/site/activate";
   constexpr const char *kSiteRollback = "/site/rollback";
-  constexpr const char *kSiteValidate = "/site/validate";
+  constexpr const char *kSiteValidate =
+      "/site/validate";  // ---------------- teleop ----------------
 
   // ---------------- teleop ----------------
   constexpr const char *kTeleopClearEmergencyStop = "/teleop/clear_emergency_stop";

@@ -4,6 +4,7 @@ set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 find_package(ament_cmake REQUIRED)
+find_package(ament_cmake_python REQUIRED)
 find_package(rclcpp REQUIRED)
 find_package(robot_interfaces_core REQUIRED)
 find_package(geometry_msgs REQUIRED)
@@ -36,6 +37,9 @@ install(TARGETS system_monitor_node fault_supervisor_node
   DESTINATION lib/${PROJECT_NAME})
 install(DIRECTORY config launch
   DESTINATION share/${PROJECT_NAME})
+
+# Python 常量包：names.py 由 tools/gen_names.py 从 config/names.yaml 生成
+ament_python_install_package(robot_utils_py PACKAGE_DIR python/robot_utils_py)
 
 if(BUILD_TESTING)
   find_package(launch_testing_ament_cmake REQUIRED)

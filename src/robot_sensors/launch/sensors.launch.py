@@ -4,6 +4,7 @@ from launch.conditions import IfCondition, UnlessCondition
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
+from robot_utils_py.names import topics
 
 
 def generate_launch_description():
@@ -17,8 +18,8 @@ def generate_launch_description():
     )
     return LaunchDescription(
         [
-            DeclareLaunchArgument("scan_input", default_value="/sim/scan"),
-            DeclareLaunchArgument("imu_input", default_value="/sim/imu"),
+            DeclareLaunchArgument("scan_input", default_value=topics.kSimScan),
+            DeclareLaunchArgument("imu_input", default_value=topics.kSimImu),
             DeclareLaunchArgument("scan_clockwise", default_value="false"),
             DeclareLaunchArgument("use_laser_filters", default_value="true"),
             DeclareLaunchArgument("laser_filter_config", default_value=default_laser_filter_config),
@@ -28,7 +29,7 @@ def generate_launch_description():
                 parameters=[
                     {
                         "input_topic": scan_input,
-                        "output_topic": "/scan",
+                        "output_topic": topics.kScan,
                         "clockwise": scan_clockwise,
                     }
                 ],
@@ -55,7 +56,7 @@ def generate_launch_description():
                 parameters=[laser_filter_config],
                 remappings=[
                     ("scan", "/scan_normalized"),
-                    ("scan_filtered", "/scan"),
+                    ("scan_filtered", topics.kScan),
                 ],
                 condition=IfCondition(use_laser_filters),
                 output="screen",
@@ -63,7 +64,7 @@ def generate_launch_description():
             Node(
                 package="robot_sensors",
                 executable="imu_filter_node",
-                parameters=[{"input_topic": imu_input, "output_topic": "/imu/data"}],
+                parameters=[{"input_topic": imu_input, "output_topic": topics.kImu}],
                 output="screen",
             ),
         ]

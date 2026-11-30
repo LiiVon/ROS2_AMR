@@ -41,6 +41,7 @@ import rclpy
 from rclpy.executors import MultiThreadedExecutor
 from rclpy.node import Node
 
+from robot_utils_py.names import services
 from robot_interfaces_business.srv import (
     CancelWorkflow,
     GetOperatorSnapshot,
@@ -114,7 +115,7 @@ class RosBridge:
         request = GetOperatorSnapshot.Request()
         request.event_limit = int(event_limit)
         response = self.call(
-            "/business/get_operator_snapshot", GetOperatorSnapshot, request
+            services.kBusinessGetOperatorSnapshot, GetOperatorSnapshot, request
         )
         events = [
             {
@@ -211,7 +212,7 @@ class RosBridge:
             f"business_order_id={business_order_id};business_type={business_type}"
             ";start_if_idle=true;preempt_current=false"
         )
-        response = self.call("/business/submit_order", SubmitOrder, request)
+        response = self.call(services.kBusinessSubmitOrder, SubmitOrder, request)
         return {
             "success": bool(response.accepted),
             "message": response.message if response.accepted else response.reject_reason,
@@ -228,7 +229,7 @@ class RosBridge:
         request = PauseWorkflow.Request()
         request.order_id = order_id
         request.pause_active = True
-        response = self.call("/business/pause_workflow", PauseWorkflow, request)
+        response = self.call(services.kBusinessPauseWorkflow, PauseWorkflow, request)
         return {
             "success": bool(response.success),
             "message": response.message,
@@ -240,7 +241,7 @@ class RosBridge:
         request = ResumeWorkflow.Request()
         request.order_id = order_id
         request.resume_active = True
-        response = self.call("/business/resume_workflow", ResumeWorkflow, request)
+        response = self.call(services.kBusinessResumeWorkflow, ResumeWorkflow, request)
         return {
             "success": bool(response.success),
             "message": response.message,
@@ -252,7 +253,7 @@ class RosBridge:
         request = CancelWorkflow.Request()
         request.order_id = order_id
         request.cancel_active = True
-        response = self.call("/business/cancel_workflow", CancelWorkflow, request)
+        response = self.call(services.kBusinessCancelWorkflow, CancelWorkflow, request)
         return {
             "success": bool(response.success),
             "message": response.message,
@@ -267,7 +268,7 @@ class RosBridge:
         request.limit = int(limit)
         request.state_filter = state_filter
         request.mission_id_filter = mission_id_filter
-        response = self.call("/mission/list_events", ListMissionEvents, request)
+        response = self.call(services.kMissionListEvents, ListMissionEvents, request)
         events = [
             {
                 "stamp": stamp,
@@ -296,7 +297,7 @@ class RosBridge:
         request = ListFleetRobots.Request()
         request.capability = capability
         request.include_disabled = bool(include_disabled)
-        response = self.call("/fleet/list_robots", ListFleetRobots, request)
+        response = self.call(services.kFleetListRobots, ListFleetRobots, request)
         robots = [
             {
                 "robot_id": robot_id,
@@ -327,7 +328,7 @@ class RosBridge:
         request = ListFacilityResources.Request()
         request.resource_type = resource_type
         request.include_disabled = bool(include_disabled)
-        response = self.call("/facility/list_resources", ListFacilityResources, request)
+        response = self.call(services.kFacilityListResources, ListFacilityResources, request)
         resources = [
             {
                 "resource_id": resource_id,
@@ -358,7 +359,7 @@ class RosBridge:
         request = GetWorkflowStatus.Request()
         request.order_id = order_id
         response = self.call(
-            "/business/get_workflow_status", GetWorkflowStatus, request
+            services.kBusinessGetWorkflowStatus, GetWorkflowStatus, request
         )
         return {
             "success": bool(response.success),
@@ -389,7 +390,7 @@ class RosBridge:
         request.preempt_current = bool(payload.get("preempt_current", False))
         request.continue_on_error = bool(payload.get("continue_on_error", True))
         response = self.call(
-            "/mission/submit_station_batch", SubmitStationOrderBatch, request
+            services.kMissionSubmitStationBatch, SubmitStationOrderBatch, request
         )
         return {
             "success": bool(response.success),
@@ -407,7 +408,7 @@ class RosBridge:
         request.mission_id = mission_id
         request.priority = int(priority)
         response = self.call(
-            "/mission/reprioritize", ReprioritizeQueuedMission, request
+            services.kMissionReprioritize, ReprioritizeQueuedMission, request
         )
         return {
             "success": bool(response.success),
@@ -420,7 +421,7 @@ class RosBridge:
         request.mission_ids = [str(value) for value in mission_ids]
         request.priorities = [int(value) for value in priorities]
         response = self.call(
-            "/mission/reprioritize_batch", ReprioritizeBatch, request
+            services.kMissionReprioritizeBatch, ReprioritizeBatch, request
         )
         return {
             "success": bool(response.success),
@@ -435,7 +436,7 @@ class RosBridge:
         request.state = state
         request.message = message
         response = self.call(
-            "/fleet/update_remote_task", UpdateRemoteTaskState, request
+            services.kFleetUpdateRemoteTask, UpdateRemoteTaskState, request
         )
         return {
             "success": bool(response.success),
@@ -498,9 +499,9 @@ class Handler(BaseHTTPRequestHandler):
             bridge = self.bridge
             ros_ok = bool(rclpy.ok())
             snapshot_ready = bridge.service_ready(
-                "/business/get_operator_snapshot", GetOperatorSnapshot
+                services.kBusinessGetOperatorSnapshot, GetOperatorSnapshot
             )
-            submit_ready = bridge.service_ready("/business/submit_order", SubmitOrder)
+            submit_ready = bridge.service_ready(services.kBusinessSubmitOrder, SubmitOrder)
             self._json(
                 200,
                 {

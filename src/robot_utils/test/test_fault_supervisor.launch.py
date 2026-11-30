@@ -9,6 +9,7 @@ from rclpy.executors import SingleThreadedExecutor
 from robot_interfaces_core.msg import RobotState
 from std_msgs.msg import Bool
 from std_srvs.srv import SetBool
+from robot_utils_py.names import services, topics
 
 
 def generate_test_description():
@@ -42,12 +43,12 @@ class StubEstopServer:
 
     def __init__(self, node):
         self._active = False
-        self._publisher = node.create_publisher(Bool, "/system/emergency_stop", 10)
+        self._publisher = node.create_publisher(Bool, topics.kSystemEmergencyStop, 10)
         self._enable = node.create_service(
-            SetBool, "/teleop/enable_emergency_stop", self._make_handler(True)
+            SetBool, services.kTeleopEnableEmergencyStop, self._make_handler(True)
         )
         self._clear = node.create_service(
-            SetBool, "/teleop/clear_emergency_stop", self._make_handler(False)
+            SetBool, services.kTeleopClearEmergencyStop, self._make_handler(False)
         )
         self._timer = node.create_timer(0.05, self._publish)
 
@@ -81,12 +82,12 @@ class TestFaultSupervisor(unittest.TestCase):
         node = rclpy.create_node("fault_supervisor_test", context=context)
         executor = SingleThreadedExecutor(context=context)
         executor.add_node(node)
-        health_pub = node.create_publisher(RobotState, "/system/health", 10)
+        health_pub = node.create_publisher(RobotState, topics.kSystemHealth, 10)
         stub = StubEstopServer(node)
         estop = {"seen": False, "active": False}
         estop_sub = node.create_subscription(
             Bool,
-            "/system/emergency_stop",
+            topics.kSystemEmergencyStop,
             lambda msg: estop.update({"seen": True, "active": msg.data}),
             10,
         )

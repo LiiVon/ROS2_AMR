@@ -14,6 +14,7 @@
 import argparse
 import pathlib
 import re
+import subprocess
 import sys
 
 FORBIDDEN = [
@@ -109,6 +110,59 @@ def check_layering(root: pathlib.Path) -> list:
     return problems
 
 
+CONST_PATTERN = re.compile(r'constexpr const char \*(\w+)\s*=\s*"([^"]+)"')
+
+
+def constant_values(root: pathlib.Path) -> dict:
+    """从 topic_names.hpp / service_names.hpp 收集“值 -> (模块名, 常量名)”。"""
+    values = {}
+    for name, module in (
+        ("topic_names.hpp", "topics"),
+        ("service_names.hpp", "services"),
+    ):
+        header = root / "robot_utils/include/robot_utils/config" / name
+        if not header.is_file():
+            continue
+        for const, value in CONST_PATTERN.findall(header.read_text(encoding="utf-8")):
+            values[value] = (module, const)
+    return values
+
+
+def check_launch_literals(root: pathlib.Path, values: dict) -> list:
+    """launch 与 tools 下的 Python 不得直接写常量表里的字面量，应改用 robot_utils_py.names。"""
+    problems = []
+    candidates = list(root.rglob("*.launch.py")) + list((root.parent / "tools").rglob("*.py"))
+    for path in sorted(candidates):
+        if path.name in ("gen_names.py", "check_conventions.py"):
+            continue
+        lines = path.read_text(encoding="utf-8").splitlines()
+        for number, line in enumerate(lines, start=1):
+            for value, (module, const) in values.items():
+                if f'"{value}"' in line:
+                    problems.append(
+                        f"{path}:{number}: 直接写了字面量 {value}，"
+                        f"请改用 {module}.{const}"
+                    )
+    return problems
+
+
+def check_generated_names(root: pathlib.Path) -> list:
+    """names.yaml 与生成物（两份头文件 + names.py）必须一致。"""
+    generator = root.parent / "tools/gen_names.py"
+    if not generator.is_file():
+        return []
+    result = subprocess.run(
+        [sys.executable, "-m", "tools.gen_names", "--check"],
+        cwd=str(root.parent),
+        capture_output=True,
+        text=True,
+    )
+    if result.returncode == 0:
+        return []
+    detail = (result.stdout + result.stderr).strip().splitlines()
+    return [f"{line}" for line in detail if line.strip()]
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", default="src")
@@ -124,6 +178,9 @@ def main() -> int:
     warnings = []
 
     problems.extend(check_layering(root))
+    names = constant_values(root)
+    problems.extend(check_launch_literals(root, names))
+    problems.extend(check_generated_names(root))
 
     for path in sorted(root.rglob("*")):
         if not path.is_file():

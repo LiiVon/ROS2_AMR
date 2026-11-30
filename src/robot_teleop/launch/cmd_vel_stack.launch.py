@@ -4,6 +4,7 @@ from launch.conditions import IfCondition, UnlessCondition
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
+from robot_utils_py.names import topics
 
 
 def generate_launch_description():
@@ -27,7 +28,7 @@ def generate_launch_description():
             DeclareLaunchArgument("watchdog_timeout_ms", default_value="500"),
             DeclareLaunchArgument("dynamic_angular_limit_radps", default_value="0.6"),
             DeclareLaunchArgument("twist_mux_config", default_value=default_twist_mux_config),
-            DeclareLaunchArgument("mux_output_topic", default_value="/cmd_vel/muxed"),
+            DeclareLaunchArgument("mux_output_topic", default_value=topics.kCmdVelMuxed),
             Node(
                 package="twist_mux",
                 executable="twist_mux",

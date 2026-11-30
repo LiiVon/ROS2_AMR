@@ -1,13 +1,13 @@
 /**
  * @file topic_names.hpp
- * @brief 全项目话题名常量（常量配置层）。
+ * @brief 全项目话题名常量（常量配置层，自动生成）。
  * @details 所属包：`robot_utils`；所在层次：常量配置层。
  *
  * 这里是**话题名的唯一来源**：节点创建发布者/订阅者时应引用本文件的常量，
- * 不再手写 `"/odom"` 这类字面量（由代码评审与规范检查把关）。
+ * 不再手写 `"/odom"` 这类字面量（由代码评审与 `tools/check_conventions.py` 把关）。
  *
+ * 生成方式：`python3 tools/gen_names.py`，真源是 `config/names.yaml`，**勿手改本文件**。
  * 命名规则：`/<域>/<名称>`，不带版本前缀与序号；常量名用 `k` + PascalCase。
- * 服务名（create_service / create_client）不在本文件内，仍由各域包自行定义。
  */
 
 #pragma once

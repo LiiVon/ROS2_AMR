@@ -4,6 +4,7 @@ from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution, PythonExpression
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
+from robot_utils_py.names import topics
 
 # chassis_driver_node ：底盘通信、运动学计算、里程计发布、TF 发布
 # odom_path_recorder_node ：订阅 /odom，记录机器人运动轨迹
@@ -64,13 +65,13 @@ def generate_launch_description():
             Node(
                 package="robot_hardware",
                 executable="odom_path_recorder_node",
-                parameters=[{"input_topic": "/odom", "output_topic": "/odom/path"}],
+                parameters=[{"input_topic": topics.kOdom, "output_topic": "/odom/path"}],
                 output="screen",
             ),
             Node(
                 package="robot_sensors",
                 executable="fake_scan_node",
-                parameters=[{"topic": "/scan"}],
+                parameters=[{"topic": topics.kScan}],
                 condition=IfCondition(
                     PythonExpression(["'", sensor_source, "' == 'fake'"])
                 ),
