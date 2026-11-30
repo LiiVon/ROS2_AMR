@@ -1,6 +1,8 @@
 /**
  * @file imu_100d4_parser_node.cpp
  * @brief （IMU 数据处理层）。
+ * 接收 IMU 传感器传来的原始二进制数据，将其解析为姿态角、角速度和线性加速度，
+ * 转换成 ROS2 标准的 sensor_msgs/msg/Imu 消息发布
  * @details 所属包：`robot_sensors`；所在层次：IMU 数据处理层。
  */
 

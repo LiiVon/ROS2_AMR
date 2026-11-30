@@ -1,6 +1,8 @@
 /**
  * @file fake_scan_node.cpp
  * @brief 模拟扫描节点（数据模拟层）。
+ * 通过定时器每隔 100ms 生成一帧虚拟的 LaserScan 数据并发布出去，
+ * 供 AMR 仿真、导航和激光过滤节点测试使用
  * @details 所属包：`robot_sensors`；所在层次：数据模拟层。
  */
 

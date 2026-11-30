@@ -1,6 +1,7 @@
 /**
  * @file imu_filter_node.cpp
  * @brief IMU过滤节点（IMU 数据处理层）。
+ * 主要负责统一 IMU 坐标系名称，并通过 Diagnostic Updater 发布诊断信息
  * @details 所属包：`robot_sensors`；所在层次：IMU 数据处理层。
  */
 
