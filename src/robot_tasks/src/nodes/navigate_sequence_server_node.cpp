@@ -30,8 +30,10 @@
 #include "std_srvs/srv/trigger.hpp"
 
 #include "robot_utils/config/topic_names.hpp"
+#include "robot_utils/config/service_names.hpp"
 
 namespace topics = robot_utils::topics;
+namespace services = robot_utils::services;
 
 using namespace std::chrono_literals;
 
@@ -108,28 +110,28 @@ public:
     task_publisher_ =
         create_publisher<robot_interfaces_core::msg::TaskStatus>(topics::kNavigationTaskStatus, 10);
     stats_service_ = create_service<robot_interfaces_core::srv::GetStatistics>(
-        "/navigation/get_statistics",
+        services::kNavigationGetStatistics,
         [this](const std::shared_ptr<robot_interfaces_core::srv::GetStatistics::Request>,
                std::shared_ptr<robot_interfaces_core::srv::GetStatistics::Response> response)
         {
           FillStatisticsResponse(response);
         });
     pause_service_ = create_service<std_srvs::srv::Trigger>(
-        "/mission/pause",
+        services::kMissionPause,
         [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>,
                std::shared_ptr<std_srvs::srv::Trigger::Response> response)
         {
           SetPaused(true, response);
         });
     resume_service_ = create_service<std_srvs::srv::Trigger>(
-        "/mission/resume",
+        services::kMissionResume,
         [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>,
                std::shared_ptr<std_srvs::srv::Trigger::Response> response)
         {
           SetPaused(false, response);
         });
     cancel_service_ = create_service<std_srvs::srv::Trigger>(
-        "/mission/cancel",
+        services::kMissionCancel,
         [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>,
                std::shared_ptr<std_srvs::srv::Trigger::Response> response)
         {

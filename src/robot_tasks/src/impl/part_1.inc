@@ -135,35 +135,35 @@
           HandleLocalizationPose(*msg);
         });
     start_service_ = create_service<std_srvs::srv::Trigger>(
-        "/mission/start_profile",
+        services::kMissionStartProfile,
         [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>,
                std::shared_ptr<std_srvs::srv::Trigger::Response> response)
         {
           StartMission(response);
         });
     reload_service_ = create_service<std_srvs::srv::Trigger>(
-        "/mission/reload_profile",
+        services::kMissionReloadProfile,
         [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>,
                std::shared_ptr<std_srvs::srv::Trigger::Response> response)
         {
           LoadProfile(response);
         });
     pause_service_ = create_service<std_srvs::srv::Trigger>(
-        "/mission/pause_profile",
+        services::kMissionPauseProfile,
         [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>,
                std::shared_ptr<std_srvs::srv::Trigger::Response> response)
         {
           PauseMission(response);
         });
     resume_service_ = create_service<std_srvs::srv::Trigger>(
-        "/mission/resume_profile",
+        services::kMissionResumeProfile,
         [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>,
                std::shared_ptr<std_srvs::srv::Trigger::Response> response)
         {
           ResumeMission(response);
         });
     cancel_service_ = create_service<std_srvs::srv::Trigger>(
-        "/mission/cancel_profile",
+        services::kMissionCancelProfile,
         [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>,
                std::shared_ptr<std_srvs::srv::Trigger::Response> response)
         {
@@ -171,7 +171,7 @@
         });
     recovery_state_service_ =
         create_service<robot_interfaces_mission::srv::GetMissionRecoveryState>(
-            "/mission/get_recovery_state",
+            services::kMissionGetRecoveryState,
             [this](const std::shared_ptr<
                        robot_interfaces_mission::srv::GetMissionRecoveryState::Request>,
                    std::shared_ptr<robot_interfaces_mission::srv::GetMissionRecoveryState::Response>
@@ -180,7 +180,7 @@
               GetMissionRecoveryState(response);
             });
     list_mission_events_service_ = create_service<robot_interfaces_mission::srv::ListMissionEvents>(
-        "/mission/list_events",
+        services::kMissionListEvents,
         [this](const std::shared_ptr<robot_interfaces_mission::srv::ListMissionEvents::Request>
                    request,
                std::shared_ptr<robot_interfaces_mission::srv::ListMissionEvents::Response> response)
@@ -188,14 +188,14 @@
           ListMissionEvents(request, response);
         });
     reset_recovery_service_ = create_service<std_srvs::srv::Trigger>(
-        "/mission/reset_recovery_state",
+        services::kMissionResetRecoveryState,
         [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>,
                std::shared_ptr<std_srvs::srv::Trigger::Response> response)
         {
           ResetMissionRecoveryState(response);
         });
     enqueue_service_ = create_service<robot_interfaces_mission::srv::EnqueueMission>(
-        "/mission/enqueue",
+        services::kMissionEnqueue,
         [this](
             const std::shared_ptr<robot_interfaces_mission::srv::EnqueueMission::Request> request,
             std::shared_ptr<robot_interfaces_mission::srv::EnqueueMission::Response> response)
@@ -203,7 +203,7 @@
           EnqueueMission(request, response);
         });
     cancel_queued_service_ = create_service<robot_interfaces_mission::srv::CancelQueuedMission>(
-        "/mission/cancel_queued",
+        services::kMissionCancelQueued,
         [this](
             const std::shared_ptr<robot_interfaces_mission::srv::CancelQueuedMission::Request>
                 request,
@@ -212,7 +212,7 @@
           CancelQueuedMission(request, response);
         });
     cancel_workflow_service_ = create_service<robot_interfaces_business::srv::CancelWorkflow>(
-        "/business/cancel_workflow",
+        services::kBusinessCancelWorkflow,
         [this](
             const std::shared_ptr<robot_interfaces_business::srv::CancelWorkflow::Request> request,
             std::shared_ptr<robot_interfaces_business::srv::CancelWorkflow::Response> response)
@@ -220,7 +220,7 @@
           CancelWorkflow(request, response);
         });
     pause_workflow_service_ = create_service<robot_interfaces_business::srv::PauseWorkflow>(
-        "/business/pause_workflow",
+        services::kBusinessPauseWorkflow,
         [this](
             const std::shared_ptr<robot_interfaces_business::srv::PauseWorkflow::Request> request,
             std::shared_ptr<robot_interfaces_business::srv::PauseWorkflow::Response> response)
@@ -228,7 +228,7 @@
           PauseWorkflow(request, response);
         });
     resume_workflow_service_ = create_service<robot_interfaces_business::srv::ResumeWorkflow>(
-        "/business/resume_workflow",
+        services::kBusinessResumeWorkflow,
         [this](
             const std::shared_ptr<robot_interfaces_business::srv::ResumeWorkflow::Request> request,
             std::shared_ptr<robot_interfaces_business::srv::ResumeWorkflow::Response> response)
@@ -237,7 +237,7 @@
         });
     get_workflow_status_service_ =
         create_service<robot_interfaces_business::srv::GetWorkflowStatus>(
-            "/business/get_workflow_status",
+            services::kBusinessGetWorkflowStatus,
             [this](const std::shared_ptr<robot_interfaces_business::srv::GetWorkflowStatus::Request>
                        request,
                    std::shared_ptr<robot_interfaces_business::srv::GetWorkflowStatus::Response>
@@ -247,7 +247,7 @@
             });
     reprioritize_queued_mission_service_ = create_service<
         robot_interfaces_mission::srv::ReprioritizeQueuedMission>(
-        "/mission/reprioritize",
+        services::kMissionReprioritize,
         [this](
             const std::shared_ptr<robot_interfaces_mission::srv::ReprioritizeQueuedMission::Request>
                 request,
@@ -257,7 +257,7 @@
           ReprioritizeQueuedMission(request, response);
         });
     reprioritize_batch_service_ = create_service<robot_interfaces_mission::srv::ReprioritizeBatch>(
-        "/mission/reprioritize_batch",
+        services::kMissionReprioritizeBatch,
         [this](const std::shared_ptr<robot_interfaces_mission::srv::ReprioritizeBatch::Request>
                    request,
                std::shared_ptr<robot_interfaces_mission::srv::ReprioritizeBatch::Response> response)
@@ -265,7 +265,7 @@
           ReprioritizeBatch(request, response);
         });
     preempt_service_ = create_service<robot_interfaces_mission::srv::PreemptMission>(
-        "/mission/preempt",
+        services::kMissionPreempt,
         [this](
             const std::shared_ptr<robot_interfaces_mission::srv::PreemptMission::Request> request,
             std::shared_ptr<robot_interfaces_mission::srv::PreemptMission::Response> response)
@@ -273,7 +273,7 @@
           PreemptMission(request, response);
         });
     estimate_mission_service_ = create_service<robot_interfaces_mission::srv::EstimateMissionCost>(
-        "/mission/estimate_cost",
+        services::kMissionEstimateCost,
         [this](
             const std::shared_ptr<robot_interfaces_mission::srv::EstimateMissionCost::Request>
                 request,
@@ -282,28 +282,28 @@
           EstimateMission(request, response);
         });
     submit_unified_order_service_ = create_service<robot_interfaces_business::srv::SubmitOrder>(
-        "/business/submit_order",
+        services::kBusinessSubmitOrder,
         [this](const std::shared_ptr<robot_interfaces_business::srv::SubmitOrder::Request> request,
                std::shared_ptr<robot_interfaces_business::srv::SubmitOrder::Response> response)
         {
           SubmitOrder(request, response);
         });
     list_stations_service_ = create_service<robot_interfaces_mission::srv::ListStations>(
-        "/mission/list_stations",
+        services::kMissionListStations,
         [this](const std::shared_ptr<robot_interfaces_mission::srv::ListStations::Request>,
                std::shared_ptr<robot_interfaces_mission::srv::ListStations::Response> response)
         {
           ListStations(response);
         });
     list_station_routes_service_ = create_service<robot_interfaces_mission::srv::ListStationRoutes>(
-        "/mission/list_station_routes",
+        services::kMissionListStationRoutes,
         [this](const std::shared_ptr<robot_interfaces_mission::srv::ListStationRoutes::Request>,
                std::shared_ptr<robot_interfaces_mission::srv::ListStationRoutes::Response> response)
         {
           ListStationRoutes(response);
         });
     block_station_route_service_ = create_service<robot_interfaces_mission::srv::BlockStationRoute>(
-        "/mission/block_route",
+        services::kMissionBlockRoute,
         [this](const std::shared_ptr<robot_interfaces_mission::srv::BlockStationRoute::Request>
                    request,
                std::shared_ptr<robot_interfaces_mission::srv::BlockStationRoute::Response> response)
@@ -312,7 +312,7 @@
         });
     unblock_station_route_service_ =
         create_service<robot_interfaces_mission::srv::UnblockStationRoute>(
-            "/mission/unblock_route",
+            services::kMissionUnblockRoute,
             [this](
                 const std::shared_ptr<robot_interfaces_mission::srv::UnblockStationRoute::Request>
                     request,
@@ -323,7 +323,7 @@
             });
     list_traffic_reservations_service_ =
         create_service<robot_interfaces_mission::srv::ListTrafficReservations>(
-            "/mission/list_reservations",
+            services::kMissionListReservations,
             [this](const std::shared_ptr<
                        robot_interfaces_mission::srv::ListTrafficReservations::Request>,
                    std::shared_ptr<robot_interfaces_mission::srv::ListTrafficReservations::Response>
@@ -333,7 +333,7 @@
             });
     clear_traffic_reservation_service_ =
         create_service<robot_interfaces_mission::srv::ClearTrafficReservation>(
-            "/mission/clear_reservation",
+            services::kMissionClearReservation,
             [this](const std::shared_ptr<
                        robot_interfaces_mission::srv::ClearTrafficReservation::Request>
                        request,
@@ -344,7 +344,7 @@
             });
     detect_traffic_deadlock_service_ = create_service<
         robot_interfaces_mission::srv::DetectTrafficDeadlock>(
-        "/mission/detect_deadlock",
+        services::kMissionDetectDeadlock,
         [this](const std::shared_ptr<robot_interfaces_mission::srv::DetectTrafficDeadlock::Request>,
                std::shared_ptr<robot_interfaces_mission::srv::DetectTrafficDeadlock::Response>
                    response)
@@ -352,7 +352,7 @@
           DetectTrafficDeadlock(response);
         });
     list_fleet_robots_service_ = create_service<robot_interfaces_fleet::srv::ListFleetRobots>(
-        "/fleet/list_robots",
+        services::kFleetListRobots,
         [this](const std::shared_ptr<robot_interfaces_fleet::srv::ListFleetRobots::Request> request,
                std::shared_ptr<robot_interfaces_fleet::srv::ListFleetRobots::Response> response)
         {
@@ -360,7 +360,7 @@
         });
     update_fleet_robot_state_service_ =
         create_service<robot_interfaces_fleet::srv::UpdateFleetRobotState>(
-            "/fleet/update_robot_state",
+            services::kFleetUpdateRobotState,
             [this](
                 const std::shared_ptr<robot_interfaces_fleet::srv::UpdateFleetRobotState::Request>
                     request,
@@ -371,7 +371,7 @@
             });
     update_remote_task_state_service_ =
         create_service<robot_interfaces_fleet::srv::UpdateRemoteTaskState>(
-            "/fleet/update_remote_task",
+            services::kFleetUpdateRemoteTask,
             [this](
                 const std::shared_ptr<robot_interfaces_fleet::srv::UpdateRemoteTaskState::Request>
                     request,
@@ -382,7 +382,7 @@
             });
     preview_fleet_station_task_service_ =
         create_service<robot_interfaces_fleet::srv::PreviewFleetStationTask>(
-            "/fleet/preview_station_task",
+            services::kFleetPreviewStationTask,
             [this](
                 const std::shared_ptr<robot_interfaces_fleet::srv::PreviewFleetStationTask::Request>
                     request,
@@ -393,7 +393,7 @@
             });
     submit_fleet_station_task_service_ =
         create_service<robot_interfaces_fleet::srv::SubmitFleetStationTask>(
-            "/fleet/submit_station_task",
+            services::kFleetSubmitStationTask,
             [this](
                 const std::shared_ptr<robot_interfaces_fleet::srv::SubmitFleetStationTask::Request>
                     request,
@@ -404,7 +404,7 @@
             });
     list_business_order_types_service_ =
         create_service<robot_interfaces_business::srv::ListBusinessOrderTypes>(
-            "/business/list_order_types",
+            services::kBusinessListOrderTypes,
             [this](const std::shared_ptr<
                        robot_interfaces_business::srv::ListBusinessOrderTypes::Request>,
                    std::shared_ptr<robot_interfaces_business::srv::ListBusinessOrderTypes::Response>
@@ -414,7 +414,7 @@
             });
     get_operator_snapshot_service_ =
         create_service<robot_interfaces_business::srv::GetOperatorSnapshot>(
-            "/business/get_operator_snapshot",
+            services::kBusinessGetOperatorSnapshot,
             [this](
                 const std::shared_ptr<robot_interfaces_business::srv::GetOperatorSnapshot::Request>
                     request,
@@ -425,7 +425,7 @@
             });
     list_scenario_tasks_service_ =
         create_service<robot_interfaces_business::srv::ListScenarioTasks>(
-            "/business/list_scenario_tasks",
+            services::kBusinessListScenarioTasks,
             [this](const std::shared_ptr<robot_interfaces_business::srv::ListScenarioTasks::Request>
                        request,
                    std::shared_ptr<robot_interfaces_business::srv::ListScenarioTasks::Response>
@@ -435,7 +435,7 @@
             });
     list_scenario_workflows_service_ = create_service<
         robot_interfaces_business::srv::ListScenarioWorkflows>(
-        "/business/list_scenario_workflows",
+        services::kBusinessListScenarioWorkflows,
         [this](const std::shared_ptr<robot_interfaces_business::srv::ListScenarioWorkflows::Request>
                    request,
                std::shared_ptr<robot_interfaces_business::srv::ListScenarioWorkflows::Response>
@@ -445,7 +445,7 @@
         });
     list_facility_resources_service_ = create_service<
         robot_interfaces_facility::srv::ListFacilityResources>(
-        "/facility/list_resources",
+        services::kFacilityListResources,
         [this](const std::shared_ptr<robot_interfaces_facility::srv::ListFacilityResources::Request>
                    request,
                std::shared_ptr<robot_interfaces_facility::srv::ListFacilityResources::Response>
@@ -455,7 +455,7 @@
         });
     reserve_facility_resource_service_ = create_service<
         robot_interfaces_facility::srv::ReserveFacilityResource>(
-        "/facility/reserve_resource",
+        services::kFacilityReserveResource,
         [this](
             const std::shared_ptr<robot_interfaces_facility::srv::ReserveFacilityResource::Request>
                 request,
@@ -466,7 +466,7 @@
         });
     release_facility_resource_service_ = create_service<
         robot_interfaces_facility::srv::ReleaseFacilityResource>(
-        "/facility/release_resource",
+        services::kFacilityReleaseResource,
         [this](
             const std::shared_ptr<robot_interfaces_facility::srv::ReleaseFacilityResource::Request>
                 request,
@@ -477,7 +477,7 @@
         });
     request_lift_session_service_ =
         create_service<robot_interfaces_facility::srv::RequestLiftSession>(
-            "/facility/request_lift_session",
+            services::kFacilityRequestLiftSession,
             [this](
                 const std::shared_ptr<robot_interfaces_facility::srv::RequestLiftSession::Request>
                     request,
@@ -488,7 +488,7 @@
             });
     release_lift_session_service_ =
         create_service<robot_interfaces_facility::srv::ReleaseLiftSession>(
-            "/facility/release_lift_session",
+            services::kFacilityReleaseLiftSession,
             [this](
                 const std::shared_ptr<robot_interfaces_facility::srv::ReleaseLiftSession::Request>
                     request,
@@ -498,28 +498,28 @@
               ReleaseLiftSession(request, response);
             });
     get_lift_state_service_ = create_service<robot_interfaces_facility::srv::GetLiftState>(
-        "/facility/get_lift_state",
+        services::kFacilityGetLiftState,
         [this](const std::shared_ptr<robot_interfaces_facility::srv::GetLiftState::Request> request,
                std::shared_ptr<robot_interfaces_facility::srv::GetLiftState::Response> response)
         {
           GetLiftState(request, response);
         });
     get_door_state_service_ = create_service<robot_interfaces_facility::srv::GetDoorState>(
-        "/facility/get_door_state",
+        services::kFacilityGetDoorState,
         [this](const std::shared_ptr<robot_interfaces_facility::srv::GetDoorState::Request> request,
                std::shared_ptr<robot_interfaces_facility::srv::GetDoorState::Response> response)
         {
           GetDoorState(request, response);
         });
     list_docks_service_ = create_service<robot_interfaces_mission::srv::ListDocks>(
-        "/mission/list_docks",
+        services::kMissionListDocks,
         [this](const std::shared_ptr<robot_interfaces_mission::srv::ListDocks::Request> request,
                std::shared_ptr<robot_interfaces_mission::srv::ListDocks::Response> response)
         {
           ListDocks(request, response);
         });
     request_docking_service_ = create_service<robot_interfaces_mission::srv::RequestDocking>(
-        "/mission/request_docking",
+        services::kMissionRequestDocking,
         [this](
             const std::shared_ptr<robot_interfaces_mission::srv::RequestDocking::Request> request,
             std::shared_ptr<robot_interfaces_mission::srv::RequestDocking::Response> response)
@@ -527,7 +527,7 @@
           RequestDocking(request, response);
         });
     request_undocking_service_ = create_service<robot_interfaces_mission::srv::RequestUndocking>(
-        "/mission/request_undocking",
+        services::kMissionRequestUndocking,
         [this](
             const std::shared_ptr<robot_interfaces_mission::srv::RequestUndocking::Request> request,
             std::shared_ptr<robot_interfaces_mission::srv::RequestUndocking::Response> response)
@@ -535,21 +535,21 @@
           RequestUndocking(request, response);
         });
     get_dock_state_service_ = create_service<robot_interfaces_mission::srv::GetDockState>(
-        "/mission/get_dock_state",
+        services::kMissionGetDockState,
         [this](const std::shared_ptr<robot_interfaces_mission::srv::GetDockState::Request> request,
                std::shared_ptr<robot_interfaces_mission::srv::GetDockState::Response> response)
         {
           GetDockState(request, response);
         });
     confirm_load_service_ = create_service<robot_interfaces_facility::srv::ConfirmLoad>(
-        "/facility/confirm_load",
+        services::kFacilityConfirmLoad,
         [this](const std::shared_ptr<robot_interfaces_facility::srv::ConfirmLoad::Request> request,
                std::shared_ptr<robot_interfaces_facility::srv::ConfirmLoad::Response> response)
         {
           ConfirmLoad(request, response);
         });
     confirm_unload_service_ = create_service<robot_interfaces_facility::srv::ConfirmUnload>(
-        "/facility/confirm_unload",
+        services::kFacilityConfirmUnload,
         [this](
             const std::shared_ptr<robot_interfaces_facility::srv::ConfirmUnload::Request> request,
             std::shared_ptr<robot_interfaces_facility::srv::ConfirmUnload::Response> response)
@@ -557,7 +557,7 @@
           ConfirmUnload(request, response);
         });
     set_payload_loaded_service_ = create_service<robot_interfaces_facility::srv::SetPayloadLoaded>(
-        "/facility/set_payload_loaded",
+        services::kFacilitySetPayloadLoaded,
         [this](const std::shared_ptr<robot_interfaces_facility::srv::SetPayloadLoaded::Request>
                    request,
                std::shared_ptr<robot_interfaces_facility::srv::SetPayloadLoaded::Response> response)
@@ -566,7 +566,7 @@
         });
     execute_top_module_action_service_ =
         create_service<robot_interfaces_facility::srv::ExecuteTopModuleAction>(
-            "/facility/execute_top_module_action",
+            services::kFacilityExecuteTopModuleAction,
             [this](const std::shared_ptr<
                        robot_interfaces_facility::srv::ExecuteTopModuleAction::Request>
                        request,
@@ -577,7 +577,7 @@
             });
     request_relocalization_service_ = create_service<
         robot_interfaces_navigation::srv::RequestRelocalization>(
-        "/navigation/request_relocalization",
+        services::kNavigationRequestRelocalization,
         [this](
             const std::shared_ptr<robot_interfaces_navigation::srv::RequestRelocalization::Request>
                 request,
@@ -588,7 +588,7 @@
         });
     set_initial_pose_from_station_service_ =
         create_service<robot_interfaces_navigation::srv::SetInitialPoseFromStation>(
-            "/navigation/set_initial_pose",
+            services::kNavigationSetInitialPose,
             [this](const std::shared_ptr<
                        robot_interfaces_navigation::srv::SetInitialPoseFromStation::Request>
                        request,
@@ -600,7 +600,7 @@
             });
     set_dynamic_speed_limit_service_ =
         create_service<robot_interfaces_navigation::srv::SetDynamicSpeedLimit>(
-            "/navigation/set_speed_limit",
+            services::kNavigationSetSpeedLimit,
             [this](const std::shared_ptr<
                        robot_interfaces_navigation::srv::SetDynamicSpeedLimit::Request>
                        request,
@@ -611,7 +611,7 @@
             });
     report_obstacle_blockage_service_ = create_service<
         robot_interfaces_navigation::srv::ReportObstacleBlockage>(
-        "/navigation/report_obstacle",
+        services::kNavigationReportObstacle,
         [this](
             const std::shared_ptr<robot_interfaces_navigation::srv::ReportObstacleBlockage::Request>
                 request,
@@ -622,7 +622,7 @@
         });
     clear_obstacle_blockage_service_ = create_service<
         robot_interfaces_navigation::srv::ClearObstacleBlockage>(
-        "/navigation/clear_obstacle",
+        services::kNavigationClearObstacle,
         [this](
             const std::shared_ptr<robot_interfaces_navigation::srv::ClearObstacleBlockage::Request>
                 request,
@@ -632,7 +632,7 @@
           ClearObstacleBlockage(request, response);
         });
     request_charging_service_ = create_service<robot_interfaces_mission::srv::RequestCharging>(
-        "/mission/request_charging",
+        services::kMissionRequestCharging,
         [this](
             const std::shared_ptr<robot_interfaces_mission::srv::RequestCharging::Request> request,
             std::shared_ptr<robot_interfaces_mission::srv::RequestCharging::Response> response)
@@ -641,7 +641,7 @@
         });
     request_opportunity_charging_service_ =
         create_service<robot_interfaces_mission::srv::RequestOpportunityCharging>(
-            "/mission/request_opportunity_charging",
+            services::kMissionRequestOpportunityCharging,
             [this](
                 const std::shared_ptr<
                     robot_interfaces_mission::srv::RequestOpportunityCharging::Request>
@@ -653,7 +653,7 @@
             });
     execute_facility_action_service_ = create_service<
         robot_interfaces_facility::srv::ExecuteFacilityAction>(
-        "/facility/execute_action",
+        services::kFacilityExecuteAction,
         [this](const std::shared_ptr<robot_interfaces_facility::srv::ExecuteFacilityAction::Request>
                    request,
                std::shared_ptr<robot_interfaces_facility::srv::ExecuteFacilityAction::Response>
@@ -663,7 +663,7 @@
         });
     request_station_confirmation_service_ = create_service<
         robot_interfaces_facility::srv::RequestStationConfirmation>(
-        "/facility/request_station_confirmation",
+        services::kFacilityRequestStationConfirmation,
         [this](const std::shared_ptr<
                    robot_interfaces_facility::srv::RequestStationConfirmation::Request>
                    request,
@@ -674,7 +674,7 @@
         });
     get_pending_confirmations_service_ = create_service<
         robot_interfaces_facility::srv::GetPendingConfirmations>(
-        "/facility/get_pending_confirmations",
+        services::kFacilityGetPendingConfirmations,
         [this](
             const std::shared_ptr<robot_interfaces_facility::srv::GetPendingConfirmations::Request>
                 request,
@@ -685,7 +685,7 @@
         });
     confirm_station_action_service_ =
         create_service<robot_interfaces_facility::srv::ConfirmStationAction>(
-            "/facility/confirm_station_action",
+            services::kFacilityConfirmStationAction,
             [this](
                 const std::shared_ptr<robot_interfaces_facility::srv::ConfirmStationAction::Request>
                     request,
@@ -696,7 +696,7 @@
             });
     reject_station_action_service_ =
         create_service<robot_interfaces_facility::srv::RejectStationAction>(
-            "/facility/reject_station_action",
+            services::kFacilityRejectStationAction,
             [this](
                 const std::shared_ptr<robot_interfaces_facility::srv::RejectStationAction::Request>
                     request,
@@ -706,14 +706,14 @@
               RejectStationAction(request, response);
             });
     confirm_pick_service_ = create_service<robot_interfaces_business::srv::ConfirmPick>(
-        "/business/confirm_pick",
+        services::kBusinessConfirmPick,
         [this](const std::shared_ptr<robot_interfaces_business::srv::ConfirmPick::Request> request,
                std::shared_ptr<robot_interfaces_business::srv::ConfirmPick::Response> response)
         {
           ConfirmPick(request, response);
         });
     confirm_dropoff_service_ = create_service<robot_interfaces_business::srv::ConfirmDropoff>(
-        "/business/confirm_dropoff",
+        services::kBusinessConfirmDropoff,
         [this](
             const std::shared_ptr<robot_interfaces_business::srv::ConfirmDropoff::Request> request,
             std::shared_ptr<robot_interfaces_business::srv::ConfirmDropoff::Response> response)
@@ -721,7 +721,7 @@
           ConfirmDropoff(request, response);
         });
     report_short_pick_service_ = create_service<robot_interfaces_business::srv::ReportShortPick>(
-        "/business/report_short_pick",
+        services::kBusinessReportShortPick,
         [this](
             const std::shared_ptr<robot_interfaces_business::srv::ReportShortPick::Request> request,
             std::shared_ptr<robot_interfaces_business::srv::ReportShortPick::Response> response)
@@ -730,7 +730,7 @@
         });
     get_order_fulfillment_status_service_ =
         create_service<robot_interfaces_business::srv::GetOrderFulfillmentStatus>(
-            "/business/get_fulfillment_status",
+            services::kBusinessGetFulfillmentStatus,
             [this](
                 const std::shared_ptr<
                     robot_interfaces_business::srv::GetOrderFulfillmentStatus::Request>
@@ -742,7 +742,7 @@
             });
     submit_station_order_service_ = create_service<
         robot_interfaces_mission::srv::SubmitStationTransportOrder>(
-        "/mission/submit_station_transport",
+        services::kMissionSubmitStationTransport,
         [this](const std::shared_ptr<
                    robot_interfaces_mission::srv::SubmitStationTransportOrder::Request>
                    request,
@@ -753,7 +753,7 @@
         });
     submit_station_order_batch_service_ =
         create_service<robot_interfaces_mission::srv::SubmitStationOrderBatch>(
-            "/mission/submit_station_batch",
+            services::kMissionSubmitStationBatch,
             [this](const std::shared_ptr<
                        robot_interfaces_mission::srv::SubmitStationOrderBatch::Request>
                        request,
@@ -764,7 +764,7 @@
             });
     cancel_station_order_batch_service_ =
         create_service<robot_interfaces_mission::srv::CancelStationOrderBatch>(
-            "/mission/cancel_station_batch",
+            services::kMissionCancelStationBatch,
             [this](const std::shared_ptr<
                        robot_interfaces_mission::srv::CancelStationOrderBatch::Request>
                        request,
@@ -775,7 +775,7 @@
             });
     submit_station_sequence_service_ = create_service<
         robot_interfaces_mission::srv::SubmitStationSequenceTask>(
-        "/mission/submit_station_sequence",
+        services::kMissionSubmitStationSequence,
         [this](
             const std::shared_ptr<robot_interfaces_mission::srv::SubmitStationSequenceTask::Request>
                 request,
@@ -786,7 +786,7 @@
         });
     estimate_station_transport_service_ = create_service<
         robot_interfaces_mission::srv::EstimateStationTransport>(
-        "/mission/estimate_station_transport",
+        services::kMissionEstimateStationTransport,
         [this](
             const std::shared_ptr<robot_interfaces_mission::srv::EstimateStationTransport::Request>
                 request,
@@ -797,7 +797,7 @@
         });
     estimate_station_sequence_service_ =
         create_service<robot_interfaces_mission::srv::EstimateStationSequence>(
-            "/mission/estimate_station_sequence",
+            services::kMissionEstimateStationSequence,
             [this](const std::shared_ptr<
                        robot_interfaces_mission::srv::EstimateStationSequence::Request>
                        request,
@@ -807,7 +807,7 @@
               EstimateStationSequence(request, response);
             });
     return_to_dock_service_ = create_service<std_srvs::srv::Trigger>(
-        "/mission/return_to_dock",
+        services::kMissionReturnToDock,
         [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>,
                std::shared_ptr<std_srvs::srv::Trigger::Response> response)
         {

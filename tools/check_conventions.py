@@ -31,6 +31,13 @@ FORBIDDEN = [
 SRC_EXT = {".cpp", ".hpp", ".h", ".inc"}
 MAX_LINES = 1500
 
+# create_service / create_client 后面直接写 "/域/名称" 字面量：应改用
+# robot_utils::services::k* 常量（服务名的唯一来源）。
+# 注意：这里必须扫描**原始文本**，因为字符串在 strip_comments_and_strings 里会被屏蔽。
+LITERAL_SERVICE = re.compile(
+    r"create_(?:service|client)\s*<[^;]{0,300}?\"(/[A-Za-z0-9_]+/[A-Za-z0-9_]+)\""
+)
+
 
 def strip_comments_and_strings(lines):
     """屏蔽块注释与字符串字面量，避免其内容被当作标识符误报。
@@ -130,6 +137,14 @@ def main() -> int:
 
         if len(lines) > MAX_LINES:
             warnings.append(f"{path}: {len(lines)} 行，超过 {MAX_LINES} 行上限")
+
+        raw_text = "\n".join(lines)
+        for match in LITERAL_SERVICE.finditer(raw_text):
+            line_number = raw_text.count("\n", 0, match.start()) + 1
+            problems.append(
+                f"{path}:{line_number}: 服务名使用了字面量 {match.group(1)}，"
+                "请改用 robot_utils::services::k* 常量"
+            )
 
         for number, (raw_line, scanned_line) in enumerate(
                 zip(lines, strip_comments_and_strings(lines)), start=1):

@@ -20,6 +20,9 @@
 #include "robot_tasks/model/fleet_catalog.hpp"
 #include "robot_tasks/model/scenario_catalog.hpp"
 #include "robot_tasks/model/station_catalog.hpp"
+#include "robot_utils/config/service_names.hpp"
+
+namespace services = robot_utils::services;
 
 namespace
 {
@@ -98,21 +101,21 @@ public:
       : Node("site_config_manager_node")
   {
     validate_service_ = create_service<site_services::ValidateSiteConfig>(
-        "/site/validate",
+        services::kSiteValidate,
         [this](const std::shared_ptr<site_services::ValidateSiteConfig::Request> request,
                std::shared_ptr<site_services::ValidateSiteConfig::Response> response)
         {
           ValidateSiteConfig(request, response);
         });
     activate_service_ = create_service<site_services::ActivateSiteConfig>(
-        "/site/activate",
+        services::kSiteActivate,
         [this](const std::shared_ptr<site_services::ActivateSiteConfig::Request> request,
                std::shared_ptr<site_services::ActivateSiteConfig::Response> response)
         {
           ActivateSiteConfig(request, response);
         });
     rollback_service_ = create_service<site_services::RollbackSiteConfig>(
-        "/site/rollback",
+        services::kSiteRollback,
         [this](const std::shared_ptr<site_services::RollbackSiteConfig::Request>,
                std::shared_ptr<site_services::RollbackSiteConfig::Response> response)
         {

@@ -25,8 +25,10 @@
 #include "std_msgs/msg/string.hpp"
 
 #include "robot_utils/config/topic_names.hpp"
+#include "robot_utils/config/service_names.hpp"
 
 namespace topics = robot_utils::topics;
+namespace services = robot_utils::services;
 
 using namespace std::chrono_literals;
 
@@ -55,14 +57,14 @@ public:
     catalog_publisher_ = create_publisher<std_msgs::msg::String>(topics::kNavigationMapCatalog, 10);
     zones_publisher_ = create_publisher<std_msgs::msg::String>(topics::kNavigationMapZones, 10);
     list_maps_service_ = create_service<robot_interfaces_navigation::srv::ListMaps>(
-        "/navigation/list_maps",
+        services::kNavigationListMaps,
         [this](const std::shared_ptr<robot_interfaces_navigation::srv::ListMaps::Request>,
                std::shared_ptr<robot_interfaces_navigation::srv::ListMaps::Response> response)
         {
           HandleListMaps(response);
         });
     set_active_map_service_ = create_service<robot_interfaces_navigation::srv::SetActiveMap>(
-        "/navigation/set_active_map",
+        services::kNavigationSetActiveMap,
         [this](
             const std::shared_ptr<robot_interfaces_navigation::srv::SetActiveMap::Request> request,
             std::shared_ptr<robot_interfaces_navigation::srv::SetActiveMap::Response> response)
@@ -70,7 +72,7 @@ public:
           HandleSetActiveMap(request->name, response);
         });
     list_zones_service_ = create_service<robot_interfaces_navigation::srv::ListMapZones>(
-        "/navigation/list_map_zones",
+        services::kNavigationListMapZones,
         [this](
             const std::shared_ptr<robot_interfaces_navigation::srv::ListMapZones::Request> request,
             std::shared_ptr<robot_interfaces_navigation::srv::ListMapZones::Response> response)
@@ -79,7 +81,7 @@ public:
         });
     evaluate_position_service_ = create_service<
         robot_interfaces_navigation::srv::EvaluateMapPosition>(
-        "/navigation/evaluate_position",
+        services::kNavigationEvaluatePosition,
         [this](const std::shared_ptr<robot_interfaces_navigation::srv::EvaluateMapPosition::Request>
                    request,
                std::shared_ptr<robot_interfaces_navigation::srv::EvaluateMapPosition::Response>

@@ -32,8 +32,10 @@
 #include "std_srvs/srv/set_bool.hpp"
 
 #include "robot_utils/config/topic_names.hpp"
+#include "robot_utils/config/service_names.hpp"
 
 namespace topics = robot_utils::topics;
+namespace services = robot_utils::services;
 
 using namespace std::chrono_literals;
 
@@ -71,8 +73,10 @@ public:
           health_seen_ = true;
           last_health_stamp_ = now();
         });
-    enable_estop_client_ = create_client<std_srvs::srv::SetBool>("/teleop/enable_emergency_stop");
-    clear_estop_client_ = create_client<std_srvs::srv::SetBool>("/teleop/clear_emergency_stop");
+    enable_estop_client_ =
+        create_client<std_srvs::srv::SetBool>(services::kTeleopEnableEmergencyStop);
+    clear_estop_client_ =
+        create_client<std_srvs::srv::SetBool>(services::kTeleopClearEmergencyStop);
     timer_ = create_wall_timer(100ms,
                                [this]()
                                {

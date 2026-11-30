@@ -17,8 +17,10 @@
 #include "std_srvs/srv/set_bool.hpp"
 
 #include "robot_utils/config/topic_names.hpp"
+#include "robot_utils/config/service_names.hpp"
 
 namespace topics = robot_utils::topics;
+namespace services = robot_utils::services;
 
 using namespace std::chrono_literals;
 
@@ -74,7 +76,7 @@ public:
           have_command_ = true;
         });
     set_takeover_service_ = create_service<std_srvs::srv::SetBool>(
-        "/teleop/set_manual_takeover",
+        services::kTeleopSetManualTakeover,
         [this](const std::shared_ptr<std_srvs::srv::SetBool::Request> request,
                std::shared_ptr<std_srvs::srv::SetBool::Response> response)
         {

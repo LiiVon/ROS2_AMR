@@ -34,6 +34,7 @@ robot_teleop/
 | 话题 | `/teleop/active_source` | 当前生效输入源 |
 | 执行 | `cmd_vel_mux_node`、`cmd_vel_safety_gate_node`、`virtual_rc_node`、`keyboard_teleop_node` |
 
+输入层：三个速度选项 ---》 仲裁层：多路优先级仲裁 ---》安全层：限幅、加速度约束等  ----》底盘控制系统 接受最终速度指令
 ## 3. 启动与使用
 
 ```bash

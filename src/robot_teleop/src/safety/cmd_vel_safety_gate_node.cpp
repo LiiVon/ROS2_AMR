@@ -1,6 +1,7 @@
 /**
  * @file cmd_vel_safety_gate_node.cpp
  * @brief 速度指令安全闸门节点（安全逻辑层）。
+ * cmd_vel_safety.hpp 负责思考，cmd_vel_safety_gate_node.cpp 负责收集信息、执行决策和发布结果
  * @details 所属包：`robot_teleop`；所在层次：安全逻辑层。
  */
 
@@ -18,8 +19,10 @@
 #include "std_srvs/srv/set_bool.hpp"
 
 #include "robot_utils/config/topic_names.hpp"
+#include "robot_utils/config/service_names.hpp"
 
 namespace topics = robot_utils::topics;
+namespace services = robot_utils::services;
 
 using namespace std::chrono_literals;
 
@@ -78,21 +81,21 @@ public:
         });
 
     set_source_service_ = create_service<robot_interfaces_core::srv::SetControlMode>(
-        "/teleop/set_source",
+        services::kTeleopSetSource,
         [this](const std::shared_ptr<robot_interfaces_core::srv::SetControlMode::Request> request,
                std::shared_ptr<robot_interfaces_core::srv::SetControlMode::Response> response)
         {
           SetSourceHint(request, response);
         });
     enable_estop_service_ = create_service<std_srvs::srv::SetBool>(
-        "/teleop/enable_emergency_stop",
+        services::kTeleopEnableEmergencyStop,
         [this](const std::shared_ptr<std_srvs::srv::SetBool::Request> request,
                std::shared_ptr<std_srvs::srv::SetBool::Response> response)
         {
           SetEmergencyStop(request, response, true);
         });
     clear_estop_service_ = create_service<std_srvs::srv::SetBool>(
-        "/teleop/clear_emergency_stop",
+        services::kTeleopClearEmergencyStop,
         [this](const std::shared_ptr<std_srvs::srv::SetBool::Request> request,
                std::shared_ptr<std_srvs::srv::SetBool::Response> response)
         {

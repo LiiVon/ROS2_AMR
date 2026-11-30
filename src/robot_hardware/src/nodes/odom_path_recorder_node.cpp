@@ -18,8 +18,10 @@
 #include "std_srvs/srv/empty.hpp"
 
 #include "robot_utils/config/topic_names.hpp"
+#include "robot_utils/config/service_names.hpp"
 
 namespace topics = robot_utils::topics;
+namespace services = robot_utils::services;
 
 class OdomPathRecorderNode final : public rclcpp::Node
 {
@@ -41,7 +43,7 @@ public:
                                                      });
     publisher_ = create_publisher<nav_msgs::msg::Path>(output_topic_, 10);
     reset_service_ = create_service<std_srvs::srv::Empty>(
-        "/chassis/reset_odom_path",
+        services::kChassisResetOdomPath,
         [this](const std::shared_ptr<std_srvs::srv::Empty::Request>,
                std::shared_ptr<std_srvs::srv::Empty::Response>)
         {

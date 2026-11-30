@@ -1,6 +1,6 @@
 /**
  * @file cmd_vel_safety_test.cpp
- * @brief （源码）。
+ * @brief 速度指令安全测试（源码）。
  * @details 所属包：`robot_teleop`；所在层次：源码。
  */
 

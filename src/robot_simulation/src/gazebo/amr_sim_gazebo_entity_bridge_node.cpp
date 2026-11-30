@@ -32,8 +32,10 @@
 #include "std_msgs/msg/bool.hpp"
 
 #include "robot_utils/config/topic_names.hpp"
+#include "robot_utils/config/service_names.hpp"
 
 namespace topics = robot_utils::topics;
+namespace services = robot_utils::services;
 
 using namespace std::chrono_literals;
 
@@ -127,22 +129,22 @@ public:
 
     InitStationLayout();
     set_pose_client_ = create_client<ros_gz_interfaces::srv::SetEntityPose>(set_pose_service_);
-    door_client_ =
-        create_client<robot_interfaces_facility::srv::GetDoorState>("/facility/get_door_state");
+    door_client_ = create_client<robot_interfaces_facility::srv::GetDoorState>(
+        services::kFacilityGetDoorState);
     dock_client_ =
-        create_client<robot_interfaces_mission::srv::GetDockState>("/mission/get_dock_state");
-    lift_client_ =
-        create_client<robot_interfaces_facility::srv::GetLiftState>("/facility/get_lift_state");
+        create_client<robot_interfaces_mission::srv::GetDockState>(services::kMissionGetDockState);
+    lift_client_ = create_client<robot_interfaces_facility::srv::GetLiftState>(
+        services::kFacilityGetLiftState);
     pending_client_ = create_client<robot_interfaces_facility::srv::GetPendingConfirmations>(
-        "/facility/get_pending_confirmations");
+        services::kFacilityGetPendingConfirmations);
     fleet_client_ =
-        create_client<robot_interfaces_fleet::srv::ListFleetRobots>("/fleet/list_robots");
+        create_client<robot_interfaces_fleet::srv::ListFleetRobots>(services::kFleetListRobots);
     traffic_client_ = create_client<robot_interfaces_mission::srv::ListTrafficReservations>(
-        "/mission/list_reservations");
-    events_client_ =
-        create_client<robot_interfaces_mission::srv::ListMissionEvents>("/mission/list_events");
+        services::kMissionListReservations);
+    events_client_ = create_client<robot_interfaces_mission::srv::ListMissionEvents>(
+        services::kMissionListEvents);
     deadlock_client_ = create_client<robot_interfaces_mission::srv::DetectTrafficDeadlock>(
-        "/mission/detect_deadlock");
+        services::kMissionDetectDeadlock);
 
     odom_subscription_ = create_subscription<nav_msgs::msg::Odometry>(
         odom_topic_, 10,

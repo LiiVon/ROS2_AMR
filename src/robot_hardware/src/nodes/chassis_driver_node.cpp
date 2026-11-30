@@ -30,8 +30,10 @@
 #include "tf2_ros/transform_broadcaster.h"
 
 #include "robot_utils/config/topic_names.hpp"
+#include "robot_utils/config/service_names.hpp"
 
 namespace topics = robot_utils::topics;
+namespace services = robot_utils::services;
 
 using namespace std::chrono_literals;
 using namespace robot_hardware::protocol;
@@ -140,14 +142,14 @@ public:
         create_publisher<robot_interfaces_core::msg::ChassisState>(topics::kChassisState, 10);
     tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
     clear_odom_service_ = create_service<std_srvs::srv::Empty>(
-        "/chassis/clear_odometry",
+        services::kChassisClearOdometry,
         [this](const std::shared_ptr<std_srvs::srv::Empty::Request>,
                std::shared_ptr<std_srvs::srv::Empty::Response>)
         {
           ResetOdometry();
         });
     set_mode_service_ = create_service<robot_interfaces_core::srv::SetChassisMode>(
-        "/chassis/set_mode",
+        services::kChassisSetMode,
         [this](const std::shared_ptr<robot_interfaces_core::srv::SetChassisMode::Request> request,
                std::shared_ptr<robot_interfaces_core::srv::SetChassisMode::Response> response)
         {

@@ -20,8 +20,10 @@
 #include "std_srvs/srv/trigger.hpp"
 
 #include "robot_utils/config/topic_names.hpp"
+#include "robot_utils/config/service_names.hpp"
 
 namespace topics = robot_utils::topics;
+namespace services = robot_utils::services;
 
 namespace
 {
@@ -78,7 +80,7 @@ public:
     imu_publisher_ = create_publisher<sensor_msgs::msg::Imu>(output_topic_, 10);
     state_publisher_ = create_publisher<std_msgs::msg::String>(topics::kImuCalibrationState, 10);
     start_calib_service_ = create_service<std_srvs::srv::Trigger>(
-        "/sensors/imu/start_calibration",
+        services::kSensorsImuStartCalibration,
         [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>,
                std::shared_ptr<std_srvs::srv::Trigger::Response> response)
         {
@@ -88,7 +90,7 @@ public:
           PublishState();
         });
     stop_calib_service_ = create_service<std_srvs::srv::Trigger>(
-        "/sensors/imu/stop_calibration",
+        services::kSensorsImuStopCalibration,
         [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>,
                std::shared_ptr<std_srvs::srv::Trigger::Response> response)
         {

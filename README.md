@@ -256,6 +256,9 @@ src/
 ## 9. 命名与代码规范
 
 - topic/service/action：`/<域>/<名称>`，不带版本/序号前缀
+- 话题名唯一来源：`robot_utils/config/topic_names.hpp`（`robot_utils::topics::k*`）
+- 服务名唯一来源：`robot_utils/config/service_names.hpp`（`robot_utils::services::k*`），
+  `create_service/create_client` 禁止直接写字面量（`check_conventions.py` 拦截）
 - 类型/函数 `PascalCase`；变量/成员 `snake_case`（成员尾下划线）
 - ROS 句柄：`*_publisher`、`*_subscription`、`*_service`、`*_client`、`*_timer`
 - 一个消息类型只在一个接口包中定义，不复制定义

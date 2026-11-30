@@ -36,8 +36,10 @@
 #include "std_msgs/msg/string.hpp"
 
 #include "robot_utils/config/topic_names.hpp"
+#include "robot_utils/config/service_names.hpp"
 
 namespace topics = robot_utils::topics;
+namespace services = robot_utils::services;
 
 using namespace std::chrono_literals;
 
@@ -71,52 +73,52 @@ public:
     timeline_topic_ = declare_parameter<std::string>("timeline_topic", topics::kSimTimeline);
 
     load_client_ =
-        create_client<robot_interfaces_facility::srv::ConfirmLoad>("/facility/confirm_load");
-    unload_client_ =
-        create_client<robot_interfaces_facility::srv::ConfirmUnload>("/facility/confirm_unload");
+        create_client<robot_interfaces_facility::srv::ConfirmLoad>(services::kFacilityConfirmLoad);
+    unload_client_ = create_client<robot_interfaces_facility::srv::ConfirmUnload>(
+        services::kFacilityConfirmUnload);
     top_module_client_ = create_client<robot_interfaces_facility::srv::ExecuteTopModuleAction>(
-        "/facility/execute_top_module_action");
+        services::kFacilityExecuteTopModuleAction);
     confirmation_client_ =
         create_client<robot_interfaces_facility::srv::RequestStationConfirmation>(
-            "/facility/request_station_confirmation");
+            services::kFacilityRequestStationConfirmation);
     door_client_ = create_client<robot_interfaces_facility::srv::ReserveFacilityResource>(
-        "/facility/reserve_resource");
+        services::kFacilityReserveResource);
     lift_client_ = create_client<robot_interfaces_facility::srv::RequestLiftSession>(
-        "/facility/request_lift_session");
+        services::kFacilityRequestLiftSession);
     opportunity_charging_client_ =
         create_client<robot_interfaces_mission::srv::RequestOpportunityCharging>(
-            "/mission/request_opportunity_charging");
+            services::kMissionRequestOpportunityCharging);
     relocalization_client_ = create_client<robot_interfaces_navigation::srv::RequestRelocalization>(
-        "/navigation/request_relocalization");
+        services::kNavigationRequestRelocalization);
     initial_pose_client_ =
         create_client<robot_interfaces_navigation::srv::SetInitialPoseFromStation>(
-            "/navigation/set_initial_pose");
-    block_route_client_ =
-        create_client<robot_interfaces_mission::srv::BlockStationRoute>("/mission/block_route");
-    unblock_route_client_ =
-        create_client<robot_interfaces_mission::srv::UnblockStationRoute>("/mission/unblock_route");
+            services::kNavigationSetInitialPose);
+    block_route_client_ = create_client<robot_interfaces_mission::srv::BlockStationRoute>(
+        services::kMissionBlockRoute);
+    unblock_route_client_ = create_client<robot_interfaces_mission::srv::UnblockStationRoute>(
+        services::kMissionUnblockRoute);
     speed_client_ = create_client<robot_interfaces_navigation::srv::SetDynamicSpeedLimit>(
-        "/navigation/set_speed_limit");
-    docking_client_ =
-        create_client<robot_interfaces_mission::srv::RequestDocking>("/mission/request_docking");
+        services::kNavigationSetSpeedLimit);
+    docking_client_ = create_client<robot_interfaces_mission::srv::RequestDocking>(
+        services::kMissionRequestDocking);
     dock_state_client_ =
-        create_client<robot_interfaces_mission::srv::GetDockState>("/mission/get_dock_state");
+        create_client<robot_interfaces_mission::srv::GetDockState>(services::kMissionGetDockState);
     undocking_client_ = create_client<robot_interfaces_mission::srv::RequestUndocking>(
-        "/mission/request_undocking");
+        services::kMissionRequestUndocking);
     station_order_client_ =
-        create_client<robot_interfaces_business::srv::SubmitOrder>("/business/submit_order");
+        create_client<robot_interfaces_business::srv::SubmitOrder>(services::kBusinessSubmitOrder);
     clear_traffic_client_ = create_client<robot_interfaces_mission::srv::ClearTrafficReservation>(
-        "/mission/clear_reservation");
-    cancel_queued_client_ =
-        create_client<robot_interfaces_mission::srv::CancelQueuedMission>("/mission/cancel_queued");
-    events_client_ =
-        create_client<robot_interfaces_mission::srv::ListMissionEvents>("/mission/list_events");
+        services::kMissionClearReservation);
+    cancel_queued_client_ = create_client<robot_interfaces_mission::srv::CancelQueuedMission>(
+        services::kMissionCancelQueued);
+    events_client_ = create_client<robot_interfaces_mission::srv::ListMissionEvents>(
+        services::kMissionListEvents);
     fleet_state_client_ = create_client<robot_interfaces_fleet::srv::UpdateFleetRobotState>(
-        "/fleet/update_robot_state");
+        services::kFleetUpdateRobotState);
     obstacle_client_ = create_client<robot_interfaces_navigation::srv::ReportObstacleBlockage>(
-        "/navigation/report_obstacle");
+        services::kNavigationReportObstacle);
     clear_obstacle_client_ = create_client<robot_interfaces_navigation::srv::ClearObstacleBlockage>(
-        "/navigation/clear_obstacle");
+        services::kNavigationClearObstacle);
     startup_cmd_publisher_ = create_publisher<geometry_msgs::msg::Twist>(startup_cmd_topic_, 10);
     timeline_publisher_ =
         create_publisher<std_msgs::msg::String>(timeline_topic_, rclcpp::QoS(1).transient_local());

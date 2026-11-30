@@ -39,8 +39,10 @@
 #include "visualization_msgs/msg/marker_array.hpp"
 
 #include "robot_utils/config/topic_names.hpp"
+#include "robot_utils/config/service_names.hpp"
 
 namespace topics = robot_utils::topics;
+namespace services = robot_utils::services;
 
 using namespace std::chrono_literals;
 
@@ -214,22 +216,23 @@ public:
         });
 
     facility_client_ = create_client<robot_interfaces_facility::srv::ListFacilityResources>(
-        "/facility/list_resources");
-    docks_client_ = create_client<robot_interfaces_mission::srv::ListDocks>("/mission/list_docks");
-    door_client_ =
-        create_client<robot_interfaces_facility::srv::GetDoorState>("/facility/get_door_state");
-    lift_client_ =
-        create_client<robot_interfaces_facility::srv::GetLiftState>("/facility/get_lift_state");
+        services::kFacilityListResources);
+    docks_client_ =
+        create_client<robot_interfaces_mission::srv::ListDocks>(services::kMissionListDocks);
+    door_client_ = create_client<robot_interfaces_facility::srv::GetDoorState>(
+        services::kFacilityGetDoorState);
+    lift_client_ = create_client<robot_interfaces_facility::srv::GetLiftState>(
+        services::kFacilityGetLiftState);
     traffic_client_ = create_client<robot_interfaces_mission::srv::ListTrafficReservations>(
-        "/mission/list_reservations");
+        services::kMissionListReservations);
     pending_client_ = create_client<robot_interfaces_facility::srv::GetPendingConfirmations>(
-        "/facility/get_pending_confirmations");
-    events_client_ =
-        create_client<robot_interfaces_mission::srv::ListMissionEvents>("/mission/list_events");
+        services::kFacilityGetPendingConfirmations);
+    events_client_ = create_client<robot_interfaces_mission::srv::ListMissionEvents>(
+        services::kMissionListEvents);
     snapshot_client_ = create_client<robot_interfaces_business::srv::GetOperatorSnapshot>(
-        "/business/get_operator_snapshot");
+        services::kBusinessGetOperatorSnapshot);
     deadlock_client_ = create_client<robot_interfaces_mission::srv::DetectTrafficDeadlock>(
-        "/mission/detect_deadlock");
+        services::kMissionDetectDeadlock);
     timer_ = create_wall_timer(500ms,
                                [this]()
                                {
