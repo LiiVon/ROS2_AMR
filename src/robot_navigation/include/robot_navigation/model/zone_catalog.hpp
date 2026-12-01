@@ -1,6 +1,8 @@
 /**
  * @file zone_catalog.hpp
  * @brief 区域目录（数据模型层）。
+ * AMR 导航系统中的区域语义管理模块
+ * 在一张地图上，哪些地方不能进入、哪些地方需要减速、哪些地方是推荐通行区域
  * @details 所属包：`robot_navigation`；所在层次：数据模型层。
  */
 

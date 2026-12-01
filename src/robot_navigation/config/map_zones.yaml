@@ -1,3 +1,4 @@
+# 描述 地图上的各个区域的几何信息和规则
 zones:
   - zone_id: dock_slow_zone
     map_name: indoor_room

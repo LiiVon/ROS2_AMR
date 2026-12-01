@@ -1,6 +1,14 @@
 include "map_builder.lua"
 include "trajectory_builder.lua"
 
+-- Cartographer 2D SLAM 的 Lua 配置文件
+-- 主要作用是告诉 Cartographer：
+-- 1. 使用什么类型的 SLAM 算法。
+-- 2. 接收哪些传感器数据。
+-- 3. 机器人坐标系如何定义。
+-- 4. 激光雷达的有效测量范围是多少。
+-- 5. 地图、位姿等数据以什么频率发布
+
 options = {
   map_builder = MAP_BUILDER,
   trajectory_builder = TRAJECTORY_BUILDER,

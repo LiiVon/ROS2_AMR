@@ -1,3 +1,4 @@
+# export_zone_filter_masks.cpp + 该yaml ---》 pgm
 image: indoor_room_speed_mask.pgm
 mode: scale
 resolution: 0.5

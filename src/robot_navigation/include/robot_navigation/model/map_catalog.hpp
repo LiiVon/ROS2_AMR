@@ -1,6 +1,9 @@
 /**
  * @file map_catalog.hpp
  * @brief 地图目录（数据模型层）。
+ * AMR 导航系统中的地图资源管理模块，
+ * 负责扫描地图目录、读取地图元信息、校验地图资源，
+ * 并向上层提供可用地图列表和地图查询能力MapInfo
  * @details 所属包：`robot_navigation`；所在层次：数据模型层。
  */
 
@@ -41,7 +44,7 @@ namespace robot_navigation
     explicit MapCatalog(std::filesystem::path maps_directory);
 
     /**
-     * @brief MapsDirectory。
+     * @brief 获取目录路径。
      * @return 计算结果。
      */
     const std::filesystem::path &MapsDirectory() const;
@@ -51,7 +54,7 @@ namespace robot_navigation
      */
     std::vector<MapInfo> Scan() const;
     /**
-     * @brief 查找 FindByName。
+     * @brief  按名称查找地图。
      * @param name 字符串
      * @return 计算结果。
      */

@@ -1,5 +1,6 @@
+# export_zone_filter_masks.cpp + 该yaml ---》 pgm
 image: indoor_room_keepout_mask.pgm
-mode: scale
+mode: scale           # 按灰度比例保留连续的占用数值
 resolution: 0.5
 origin: [-5, -5, 0]
 negate: 0

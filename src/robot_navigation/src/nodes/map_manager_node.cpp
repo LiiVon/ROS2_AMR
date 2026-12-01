@@ -1,6 +1,7 @@
 /**
  * @file map_manager_node.cpp
- * @brief 地图管理器节点（节点入口层）。
+ * @brief 真正对外提供服务的地图管理节点。
+ * 主要负责管理地图和区域相关信息，并提供 ROS2 接口
  * @details 所属包：`robot_navigation`；所在层次：节点入口层。
  */
 
@@ -52,10 +53,14 @@ public:
 
     catalog_ = std::make_unique<robot_navigation::MapCatalog>(maps_directory_);
     zone_catalog_ = std::make_unique<robot_navigation::ZoneCatalog>(zones_file_);
+
+    // 对外提供 ROS2 话题和服务接口
     state_publisher_ =
         create_publisher<robot_interfaces_core::msg::RobotState>(topics::kNavigationMapState, 10);
     catalog_publisher_ = create_publisher<std_msgs::msg::String>(topics::kNavigationMapCatalog, 10);
     zones_publisher_ = create_publisher<std_msgs::msg::String>(topics::kNavigationMapZones, 10);
+
+    // 查询系统有哪些可用地图
     list_maps_service_ = create_service<robot_interfaces_navigation::srv::ListMaps>(
         services::kNavigationListMaps,
         [this](const std::shared_ptr<robot_interfaces_navigation::srv::ListMaps::Request>,
@@ -63,6 +68,8 @@ public:
         {
           HandleListMaps(response);
         });
+
+    // 设置当前活动地图
     set_active_map_service_ = create_service<robot_interfaces_navigation::srv::SetActiveMap>(
         services::kNavigationSetActiveMap,
         [this](
@@ -71,6 +78,8 @@ public:
         {
           HandleSetActiveMap(request->name, response);
         });
+
+    // 查询地图上有哪些区域
     list_zones_service_ = create_service<robot_interfaces_navigation::srv::ListMapZones>(
         services::kNavigationListMapZones,
         [this](
@@ -79,6 +88,8 @@ public:
         {
           HandleListMapZones(request, response);
         });
+        
+    // 查询某个点在地图上是否允许通行
     evaluate_position_service_ = create_service<
         robot_interfaces_navigation::srv::EvaluateMapPosition>(
         services::kNavigationEvaluatePosition,

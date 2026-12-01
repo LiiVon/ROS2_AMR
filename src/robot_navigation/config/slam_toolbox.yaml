@@ -1,3 +1,7 @@
+# 给 SLAM Toolbox 节点使用的
+# 作用是配置机器人在未知环境中进行 同步定位与建图（SLAM）
+# AMCL：已经有地图了，机器人利用地图进行定位。
+# SLAM Toolbox：地图可能还没有，机器人一边移动、一边定位、一边构建地图。
 slam_toolbox:
   ros__parameters:
     use_sim_time: true

@@ -1,6 +1,7 @@
 /**
  * @file map_catalog.cpp
  * @brief 地图目录（数据模型层）。
+ * 这个类如何从磁盘上的地图文件中，筛选出系统可以使用的地图资源
  * @details 所属包：`robot_navigation`；所在层次：数据模型层。
  */
 

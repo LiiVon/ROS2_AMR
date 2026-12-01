@@ -53,6 +53,26 @@ ros2 launch robot_navigation zone_filters.launch.py
 - 区域过滤掩膜在启动时生成，运行中变更区域需重启过滤链路。
 - `/cmd_vel/nav2` 是 Nav2 的唯一输出，最终指令由安全闸门统一发布。
 
+|环节|要解决的问题|典型技术|
+|---|---|---|
+|地图管理|机器人在哪里运行？使用哪张地图？|	Occupancy Grid
+定位|机器人现在在哪里？|AMCL / SLAM
+路径规划|如何从当前位置到达目标？|Nav2 Planner
+路径控制|如何沿着规划路径运动？|Nav2 Controller
+区域管理|哪些地方可以进入？哪些地方需要限速？|Zone Catalog / Costmap Filters
+
+``` text
+假设一台仓储 AMR 在仓库中运行。
+1. 系统加载仓库地图。
+2. AMCL 根据激光雷达和地图估计机器人位置。
+3. 调度系统下发一个目标点。
+4. Nav2 计算全局路径。
+5. Controller 根据路径计算速度指令。
+6. 安全模块检查速度指令。
+7. 底盘接收速度指令并执行。
+这就是导航系统的基本工作过程。
+```
+
 ## 5. 测试
 
 `map_catalog_test`、`zone_catalog_test`、`zone_filter_masks_test`。

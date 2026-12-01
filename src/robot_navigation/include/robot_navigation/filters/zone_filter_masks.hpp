@@ -1,6 +1,8 @@
 /**
  * @file zone_filter_masks.hpp
  * @brief 区域过滤掩膜（数据过滤层）。
+ * 把“地图上某块区域不能通行、某块区域需要限速”这种语义信息，
+ * 转换成 Nav2 可以读取的地图掩膜文件
  * @details 所属包：`robot_navigation`；所在层次：数据过滤层。
  */
 

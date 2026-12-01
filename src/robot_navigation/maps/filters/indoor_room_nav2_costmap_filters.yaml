@@ -1,5 +1,6 @@
 # Nav2 costmap filter profile generated from robot_navigation map zones.
 # Include these nodes/profile only after validating the mask servers in your launch.
+# export_zone_filter_masks.cpp + 该yaml 
 keepout_filter_mask_server:
   ros__parameters:
     yaml_filename: indoor_room_keepout_mask.yaml

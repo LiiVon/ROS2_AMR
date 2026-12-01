@@ -1,3 +1,6 @@
+# Nav2 导航参数配置文件
+# 类似于 nav2_advanced.yaml
+# 采用了另一套规划与控制算法，而且配置更加精简
 amcl:
   ros__parameters:
     use_sim_time: true

@@ -1,7 +1,9 @@
-image: indoor_room.pgm
-mode: trinary
-resolution: 0.5
-origin: [-5.0, -5.0, 0.0]
-negate: 0
+# nav2_map_server包的 map_server 节点使用的地图配置文件
+image: indoor_room.pgm      # 地图图片路径
+mode: trinary               # 地图解释模式 每个像素最终会被解释为三种状态之一:Free Space, Occupied, Unknown
+resolution: 0.5             # 分辨率 地图中一个像素（一个栅格）代表现实世界中的 0.5 米
+origin: [-5.0, -5.0, 0.0]   # 原点 地图中像素坐标 (0,0) 对应现实世界中的 (-5.0, -5.0, 0.0)
+negate: 0                   # 像素取反 0 不取反 1 取反
+# 占用概率判断阈值
 occupied_thresh: 0.65
 free_thresh: 0.25
