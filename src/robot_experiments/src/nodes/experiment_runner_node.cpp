@@ -1,8 +1,15 @@
 /**
  * @file experiment_runner_node.cpp
  * @brief 实验运行器节点（节点入口层）。
+ * 采集机器人运行过程中的数据，计算实验指标，并生成 CSV、JSON 实验报告
  * @details 所属包：`robot_experiments`；所在层次：节点入口层。
  */
+
+//  这个节点主要完成四件事：
+// 1. 订阅路径跟踪误差，记录控制器运行表现。
+// 2. 订阅里程计，计算机器人实际行驶距离。
+// 3. 定时发布导航统计信息。
+// 4. 节点退出时生成 JSON 报告，运行过程中持续写入 CSV。
 
 #include <chrono>
 #include <cmath>

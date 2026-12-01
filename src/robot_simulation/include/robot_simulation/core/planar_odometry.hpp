@@ -1,6 +1,7 @@
 /**
  * @file planar_odometry.hpp
  * @brief 平面里程计（纯算法层）。
+ * 将机器人原始里程计数据投影到二维平面，使其符合平面移动机器人的运动模型
  * @details 所属包：`robot_simulation`；所在层次：纯算法层。
  */
 

@@ -1,6 +1,7 @@
 /**
  * @file gazebo_odom_tf_node.cpp
  * @brief Gazebo里程计TF节点（仿真桥接层）。
+ * 订阅 Gazebo 发布的原始里程计 → 将三维里程计投影到二维机器人底盘 → 重新发布 Odometry → 发布 odom → base_footprint TF
  * @details 所属包：`robot_simulation`；所在层次：仿真桥接层。
  */
 

@@ -1,6 +1,7 @@
 /**
  * @file amr_sim_gazebo_entity_bridge_node.cpp
  * @brief AMR仿真Gazebo实体桥接节点（仿真桥接层）。
+ * 将 AMR 系统中的业务状态、机器人状态与 Gazebo 仿真世界中的可视化实体联系起来
  * @details 所属包：`robot_simulation`；所在层次：仿真桥接层。
  */
 

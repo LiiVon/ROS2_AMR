@@ -1,6 +1,9 @@
 /**
  * @file gazebo_unpause_node.cpp
  * @brief Gazebo取消暂停节点（仿真桥接层）。
+ * 启动 ROS2 节点后，定时检查 Gazebo 的控制服务是否可用；
+ * 如果可用，就发送请求让 Gazebo 解除暂停；
+ * 如果失败，则按照设定次数重试，最终退出节点
  * @details 所属包：`robot_simulation`；所在层次：仿真桥接层。
  */
 

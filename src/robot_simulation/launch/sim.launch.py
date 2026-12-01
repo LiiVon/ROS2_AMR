@@ -3,6 +3,8 @@ import os
 import subprocess
 import tempfile
 
+# 启动 Gazebo 仿真环境，加载两台 AMR，建立 Gazebo 与 ROS 2 的通信桥梁，
+# 启动传感器处理、里程计、TF 和多机器人演示节点
 from launch import LaunchDescription
 from launch.actions import (
     DeclareLaunchArgument,
@@ -22,6 +24,7 @@ import xacro
 from robot_utils_py.names import topics
 
 
+# 删除指定路径的文件
 def _remove_generated_world(path):
     try:
         os.unlink(path)
@@ -29,6 +32,13 @@ def _remove_generated_world(path):
         pass
 
 
+# 生成世界文件
+# params:
+# - context: Launch 运行上下文
+# - world_template: Gazebo 世界模板
+# - geometry_file: 机器人几何文件路径
+# - simulation_physics_file: 仿真物理参数文件路径
+# - simulation_media_directory: 	仿真资源目录
 def _render_world(
     context,
     world_template,
@@ -52,6 +62,7 @@ def _render_world(
             f"simulation media directory does not exist or is not a directory: {media_path}"
         )
 
+    # 使用 Xacro 生成世界文件内容
     output = xacro.process_file(
         template_path,
         mappings={
@@ -60,10 +71,14 @@ def _render_world(
             "simulation_media_directory": media_path,
         },
     )
+
+    # 创建临时 SDF 文件
     descriptor, generated_path = tempfile.mkstemp(
         prefix=f"indoor_room_{os.getpid()}_", suffix=".sdf"
     )
     os.close(descriptor)
+
+    # 写入 SDF 内容
     try:
         with open(generated_path, "w", encoding="utf-8") as stream:
             stream.write(output.toprettyxml(indent="  "))
@@ -73,6 +88,8 @@ def _render_world(
             capture_output=True,
             text=True,
         )
+
+        # 验证 SDF 是否有效
         if validation.returncode != 0:
             details = validation.stderr.strip() or validation.stdout.strip()
             raise RuntimeError(f"generated Gazebo SDF is invalid: {details}")
@@ -80,17 +97,21 @@ def _render_world(
         _remove_generated_world(generated_path)
         raise
 
+    # 注册程序退出清理函数
     atexit.register(_remove_generated_world, generated_path)
     return [SetLaunchConfiguration("generated_world", generated_path)]
 
 
+# 关闭仿真时清理文件
 def _cleanup_world(context):
     generated_path = LaunchConfiguration("generated_world").perform(context)
     _remove_generated_world(generated_path)
     return []
 
 
+# 整个文件的入口
 def generate_launch_description():
+    # 获取启动参数
     use_gui = LaunchConfiguration("gui")
     labels_enabled = LaunchConfiguration("labels_enabled")
     label_scale = LaunchConfiguration("label_scale")
@@ -101,6 +122,8 @@ def generate_launch_description():
     geometry_file = LaunchConfiguration("geometry_file")
     simulation_physics_file = LaunchConfiguration("simulation_physics_file")
     generated_world = LaunchConfiguration("generated_world")
+    
+    # 定义资源路径
     world_template = PathJoinSubstitution(
         [FindPackageShare("robot_simulation"), "worlds", "indoor_room.sdf.xacro"]
     )
@@ -116,6 +139,8 @@ def generate_launch_description():
     sensors_launch = PathJoinSubstitution(
         [FindPackageShare("robot_sensors"), "launch", "sensors.launch.py"]
     )
+    
+    # 生成 robot_description
     robot_description_file = PathJoinSubstitution(
         [FindPackageShare("robot_description"), "urdf", "robot.urdf.xacro"]
     )
@@ -124,6 +149,8 @@ def generate_launch_description():
             ["xacro ", robot_description_file, " geometry_file:=", geometry_file]
         )
     }
+    
+    # 正式定义启动动作
     return LaunchDescription(
         [
             DeclareLaunchArgument("gui", default_value="true"),
