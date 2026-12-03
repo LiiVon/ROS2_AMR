@@ -357,3 +357,158 @@ auto server =
 
 ### robot_utils/math/geometry_utils.hpp
 平面移动机器人（AMR）的姿态表示、偏航角（Yaw）和四元数？
+
+
+### robot_utils/nodes/system_monitor_node
+关于ros2中的诊断？
+`机器人各个模块定期向外汇报自己的健康状况，系统通过这些汇报判断哪些模块正常、哪些模块存在警告、哪些模块出现故障。`  
+
+假设你有一台 AMR，它在运行过程中可能遇到这些问题：
+- 底盘控制器断开连接。
+- 电池电压过低。
+- 激光雷达停止发布数据。
+- IMU 数据长时间没有更新。
+- 里程计节点发生异常。
+- 急停被触发。
+机器人系统通常有几十个节点，每个节点只知道自己负责的那部分事情。
+
+例如：
+- 底盘驱动节点知道底盘是否连接。
+- 激光雷达驱动节点知道雷达是否正常工作。
+- IMU 节点知道 IMU 是否在持续发布数据。
+- 电池管理模块知道当前电压。
+那么问题来了：  
+有没有一种统一的机制，让机器人把各个模块的健康状态汇报出来，方便我们判断整台机器人是否正常？
+#### Diagnostics 和普通 ROS 2 Topic 有什么区别
+`本质上仍然是建立在 ROS 2 Topic 和 Message 之上的一套诊断规范及工具`
+普通 Topic：
+``` text
+/scan
+    └── sensor_msgs/msg/LaserScan
+
+/odom
+    └── nav_msgs/msg/Odometry
+
+/imu/data
+    └── sensor_msgs/msg/Imu
+```  
+
+Diagnostics 主要传递的是:
+``` text
+/diagnostics
+    └── diagnostic_msgs/msg/DiagnosticArray
+            ├── system/chassis
+            ├── system/battery
+            ├── system/scan
+            ├── system/imu
+            └── system/odom
+```
+
+``` Bash
+ros2 interface show diagnostic_msgs/msg/DiagnosticStatus   // 一个模块的诊断结果
+ros2 interface show diagnostic_msgs/msg/DiagnosticArray    // 多个诊断结果的集合
+ros2 interface show diagnostic_msgs/msg/KeyValue
+```
+#### ROS 2 Diagnostics 中的三个核心功能包
+|功能包|主要职责|
+|-----|-----|
+|diagnostic_msgs|定义诊断消息的数据结构|
+|diagnostic_updater|收集、组织并发布诊断信息|
+|diagnostic_aggregator|收集多个诊断来源，对诊断信息进行分类和汇总|  
+
+1. diagnostic_msgs：定义数据结构  
+``` text
+DiagnosticStatus
+DiagnosticArray
+KeyValue
+```
+2. diagnostic_updater：诊断信息的收集与发布
+``` C++
+diagnostic_updater::Updater diagnostics_;
+
+diagnostics_.add(
+    "system/chassis",
+    [this](diagnostic_updater::DiagnosticStatusWrapper &stat)
+    {
+        FillDiagnosticStatus(CheckChassis(), stat);
+    });
+diagnostics_.add(xxxx);
+diagnostics_.add(xxxx);
+diagnostics_.add(xxxx);
+diagnostics_.add(xxxx);
+```
+主要解决一个问题：
+假设你有 20 个需要监控的模块，难道每一个模块都要自己手动创建 DiagnosticArray、填充 DiagnosticStatus、发布 Topic 吗？  
+当然可以，但比较麻烦。
+diagnostic_updater 帮你封装了这些重复工作。
+你只需要：
+1. 创建一个 Updater。
+2. 注册需要执行的诊断任务。
+3. 编写每项任务的诊断逻辑。
+4. 让 Updater 执行诊断并发布。
+``` text
+Updater
+  |
+  |-- 任务1：检查底盘
+  |
+  |-- 任务2：检查电池
+  |
+  |-- 任务3：检查急停
+  |
+  |-- 任务4：检查雷达
+  |
+  |-- 任务5：检查IMU
+  |
+  |-- 任务6：检查里程计
+  |
+  v
+ 收集诊断结果
+  |
+  v
+ 发布 DiagnosticArray
+```
+
+3. diagnostic_aggregator：诊断信息聚合器  
+/diagnostics 中可能包含几十甚至上百条诊断信息,那么，如何把它们整理得更容易查看？这就是 diagnostic_aggregator 的作用。  
+diagnostic_aggregator 订阅 `/diagnostics`话题，按照配置文件中的 Analyzer 规则，把不同的诊断信息分类，最终发布 `/diagnostics_agg` 话题
+
+#### 整体流程：
+``` text
+模块产生运行数据
+        ↓
+诊断逻辑检查运行状况
+        ↓
+DiagnosticStatus
+        ↓
+DiagnosticArray
+        ↓
+/diagnostics
+        ↓
+diagnostic_aggregator
+        ↓
+/diagnostics_agg
+        ↓
+诊断树 / 运维监控
+```
+#### /system/health 与 /diagnostics 的区别？
+| 对比项 | `/system/health` | `/diagnostics` |
+|:---|:---|:---|
+| 消息类型 | 自定义 `RobotState` | `DiagnosticArray` |
+| 发布者 | `SystemMonitorNode` | `Updater` |
+| 内容 | 整台机器人的健康结论 | 六项详细诊断结果 |
+| 状态 | OK / WARN / ERROR | OK / WARN / ERROR / STALE |
+| 主要用途 | 给其他节点提供机器人的整体状态 | 设备监控、故障排查 |
+| 后续消费者 | `fault_supervisor` | `diagnostic_aggregator`、监控工具 |
+
+- /system/health：机器人现在整体怎么样  OK WARN ERROR
+- /diagnostics：机器人具体哪个地方出了问题  system/battery = battery low system/imu = stale  system/chassis = connected
+
+### robot_utils/nodes/fault_supervisor_node
+状态机：
+| 状态 | 含义 |
+|:---|:---|
+| `WAITING` | 等待健康消息或急停服务 |
+| `ARMING` | 启动宽限期内，暂不触发急停 |
+| `FAULT` | 检测到故障，已请求急停 |
+| `RECOVERING` | 故障恢复，正在请求解除急停 |
+| `CLEAR` | 当前没有需要处置的故障 |

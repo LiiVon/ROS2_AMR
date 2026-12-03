@@ -3,7 +3,8 @@
  * @brief 故障监督器节点（节点入口层）：把 /system/health 转成急停动作。
  * @details 所属包：`robot_utils`；所在层次：节点入口层。
  *
- * 分工：system_monitor_node 只负责“判断是否健康”，本节点负责“健康出问题时做什么”，
+ * 分工：1. system_monitor_node   负责 机器人现在是否健康？哪里出现了问题？
+ *      2. fault_supervisor_node 负责 如果机器人不健康，应该采取什么措施？
  *       二者分开，避免一处既判定又执行、难以单独测试。
  *
  * 输入：/system/health（robot_interfaces_core/RobotState，state ∈ OK|WARN|ERROR）
@@ -52,9 +53,16 @@ public:
   FaultSupervisorNode()
       : Node("fault_supervisor_node")
   {
+    // 故障恢复后是否自动请求解除急
     auto_clear_ = declare_parameter<bool>("auto_clear", true);
+
+    // 两次服务命令之间的最小间隔
     command_cooldown_ms_ = declare_parameter<int>("command_cooldown_ms", 500);
+    
+    // 启动宽限期（毫秒），期间 ERROR 不触发急停
     startup_grace_ms_ = declare_parameter<int>("startup_grace_ms", 2000);
+
+    // 健康消息超时时间（毫秒），超过这个时间没收到 /system/health 就判定为 stale
     health_timeout_ms_ = declare_parameter<int>("health_timeout_ms", 2000);
     if (health_timeout_ms_ <= 0)
     {
@@ -63,8 +71,11 @@ public:
     }
     started_stamp_ = now();
 
+    // 状态发布 发布监督器自身的状态 发布到 /system/fault_state，供诊断面板显示 
     state_publisher_ =
         create_publisher<robot_interfaces_core::msg::RobotState>(topics::kSystemFaultState, 10);
+
+    // 订阅 /system/health  来着 system_monitor_node 的健康结论
     health_subscription_ = create_subscription<robot_interfaces_core::msg::RobotState>(
         topics::kSystemHealth, 10,
         [this](robot_interfaces_core::msg::RobotState::SharedPtr msg)
@@ -73,10 +84,14 @@ public:
           health_seen_ = true;
           last_health_stamp_ = now();
         });
+
+    // 服务客户端：调用安全闸门的急停/解除服务
     enable_estop_client_ =
         create_client<std_srvs::srv::SetBool>(services::kTeleopEnableEmergencyStop);
     clear_estop_client_ =
         create_client<std_srvs::srv::SetBool>(services::kTeleopClearEmergencyStop);
+
+    // 100 ms 周期监督定时器
     timer_ = create_wall_timer(100ms,
                                [this]()
                                {
@@ -105,16 +120,22 @@ private:
    */
   void Tick()
   {
+    // 还没有收到健康消息
     if (!health_seen_)
     {
       SetState("WAITING", "waiting for /system/health", true);
       return;
     }
+
+    // 处于启动宽限期 
+    // 故障监督器正在等待启动宽限期结束，暂时不执行急停
     if (InStartupGrace() && (last_health_.state == "ERROR" || HealthStale()))
     {
       SetState("ARMING", "startup grace active: " + last_health_.message, true);
       return;
     }
+
+    // 健康消息断流
     if (HealthStale())
     {
       // 监控节点死亡 / 断流：宁可急停，也不能把“没有结论”当成“健康”。
@@ -129,6 +150,8 @@ private:
                false);
       return;
     }
+
+    // 正常的故障处置流程
     if (last_health_.state == "ERROR")
     {
       fault_active_ = true;
@@ -139,6 +162,8 @@ private:
       SetState("FAULT", "emergency stop requested: " + last_health_.message, false);
       return;
     }
+
+    // 健康恢复，尝试解除急停
     if (fault_active_ && auto_clear_ && HealthAllowsClear())
     {
       if (emergency_stop_requested_ && CooldownReady())
@@ -148,6 +173,8 @@ private:
       SetState("RECOVERING", "system health allows emergency stop clear", true);
       return;
     }
+
+    // 没有需要处置的故障
     SetState("CLEAR", "system health " + last_health_.state, true);
   }
 
@@ -160,13 +187,20 @@ private:
    */
   void RequestEmergencyStop()
   {
+    // 检查服务是否就绪
     if (!enable_estop_client_->service_is_ready())
     {
       SetState("WAITING", "waiting for /teleop/enable_emergency_stop", true);
       return;
     }
+
+    // 创建请求对象
     auto request = std::make_shared<std_srvs::srv::SetBool::Request>();
+    
+    // 设置请求内容 请求激活急停
     request->data = true;
+
+    // 异步发送请求
     enable_estop_client_->async_send_request(request);
     emergency_stop_requested_ = true;
     last_command_stamp_ = now();
@@ -299,3 +333,5 @@ int main(int argc, char **argv)
   rclcpp::shutdown();
   return 0;
 }
+
+

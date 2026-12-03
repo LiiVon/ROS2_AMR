@@ -11,7 +11,7 @@ from std_msgs.msg import Bool
 from std_srvs.srv import SetBool
 from robot_utils_py.names import services, topics
 
-
+# 当健康监控报告 ERROR 时，故障监督器能否触发急停；当健康状态恢复为 OK 时，能否解除急停
 def generate_test_description():
     # 只启动被测节点：急停服务由测试进程内的桩提供（见 StubEstopServer），
     # 避免 robot_utils 反过来依赖 robot_teleop（否则两包互相依赖无法拓扑排序）。

@@ -97,6 +97,10 @@ public:
 
     diagnostics_.setHardwareID("robot");
     diagnostics_.setPeriod(static_cast<double>(std::max(50, publish_period_ms_)) / 1000.0);
+
+    // add(诊断任务名称，执行诊断任务的回调函数)
+    // diagnostic_updater::DiagnosticStatusWrapper &stat：
+    // 一个用于填写诊断结果的工具对象。
     diagnostics_.add("system/chassis",
                      [this](diagnostic_updater::DiagnosticStatusWrapper &stat)
                      {
@@ -130,9 +134,11 @@ public:
                        FillDiagnosticStatus(
                            CheckTopicFreshness("system/odom", odom_seen_, odom_stamp_), stat);
                      });
+
     health_publisher_ =
         create_publisher<robot_interfaces_core::msg::RobotState>(topics::kSystemHealth, 10);
 
+    // 订阅各个模块的 Topic
     chassis_subscription_ = create_subscription<robot_interfaces_core::msg::ChassisState>(
         topics::kChassisState, 10,
         [this](robot_interfaces_core::msg::ChassisState::SharedPtr msg)
@@ -357,8 +363,10 @@ private:
    */
   void PublishHealth()
   {
+    // 获取全部六项诊断结果。
     const auto statuses = BuildStatuses();
 
+    // 初始化最严重级别
     uint8_t worst_level = diagnostic_msgs::msg::DiagnosticStatus::OK;
     std::vector<std::string> issues;
     for (const auto &status : statuses)
