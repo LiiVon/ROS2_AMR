@@ -512,3 +512,90 @@ diagnostic_aggregator
 | `FAULT` | 检测到故障，已请求急停 |
 | `RECOVERING` | 故障恢复，正在请求解除急停 |
 | `CLEAR` | 当前没有需要处置的故障 |
+
+### robot_hardware/launch/ EKF.launch.py   
+把底盘驱动提供的轮式里程计和 IMU 数据融合起来，得到更稳定、更准确的机器人位姿和速度估计
+#### 先理解为什么需要 EKF
+底盘驱动节点可以提供两类信息：
+- 轮式里程计：通过车轮运动推算机器人移动了多远、速度是多少。
+- IMU 数据：通过惯性传感器获取角速度、线性加速度等信息。  
+
+但它们各有不足：
+- 轮式里程计可能因为轮胎打滑、地面不平等产生误差。
+- IMU 的角速度和加速度数据会有噪声，积分后也可能产生漂移。
+所以可以让 EKF 将两种传感器的信息融合起来，得到综合的运动状态估计。
+
+``` text
+                  chassis_driver_node
+                          |
+              +-----------+-----------+
+              |                       |
+              v                       v
+         轮式里程计                 IMU 数据
+        /wheel/odom               /imu/data
+              |                       |
+              +-----------+-----------+
+                          |
+                          v
+                    ekf_filter_node
+                     (EKF 融合)
+                          |
+                          v
+                  融合后的里程计
+                       /odom
+                          |
+              +-----------+-----------+
+              |                       |
+              v                       v
+       odom_path_recorder_node    其他定位/导航节点
+              |
+              v
+          /odom/path
+
+
+       fake_scan_node
+              |
+              v
+            /scan
+```
+### robot_hardware/launch/ros2_controll
+什么是ROS2_controll?   
+ROS 2 提供的一套机器人硬件控制框架，负责把上层控制器和底层电机、传感器硬件连接起来  
+``` text
+Nav2
+ |
+ | 速度指令：向前移动
+ v
+底盘控制器
+ |
+ | 计算左右车轮转速
+ v
+底层硬件接口
+ |
+ | 发送电机控制指令
+ v
+实际底盘电机
+```  
+有两个不同的工作：
+- 控制器（Controller）：根据速度指令计算应该如何控制车轮。
+- 硬件接口（Hardware Interface）：负责真正与底盘硬件通信，发送指令、读取反馈。
+#### ros2_control 里面有哪些核心组成
+![ros2_control_part](ros2_control_part.png)  
+| 概念 | 职责 |
+|:---|:---|
+| Controller Manager | 管理控制器、硬件组件，并调度控制循环 |
+| Controller | 实现具体控制逻辑，例如差速底盘控制 |
+| Hardware Interface | 把 ROS 2 的控制接口连接到底层硬件 |
+| Command Interface | 向硬件写入控制命令 |
+| State Interface | 从硬件读取状态数据 |  
+
+例如，差速底盘可以提供：
+- 命令接口：左轮目标速度、右轮目标速度。
+- 状态接口：左轮实际位置、左轮实际速度、右轮实际位置、右轮实际速度。
+控制器通过这些接口工作，不需要自己关心底层究竟是串口、UDP 还是其他通信方式。
+
+#### 如何启动launch文件？
+``` Bash
+source install/setup.bash
+ros2 launch robot_hardware bringup.launch.py
+```

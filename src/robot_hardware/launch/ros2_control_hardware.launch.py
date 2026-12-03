@@ -4,6 +4,7 @@ from launch.substitutions import Command, LaunchConfiguration, PathJoinSubstitut
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 
+
 def generate_launch_description():
     backend = LaunchConfiguration("backend")
     dev = LaunchConfiguration("dev")
@@ -30,6 +31,7 @@ def generate_launch_description():
                 geometry_file,
                 " calibration_file:=",
                 calibration_file,
+                # 告诉 Xacro：生成包含 ros2_control 硬件配置的机器人描述
                 " use_ros2_control_hardware:=true",
                 " ros2_control_backend:=",
                 backend,
@@ -92,12 +94,20 @@ def generate_launch_description():
                 parameters=[robot_description],
                 output="screen",
             ),
+            # 启动 ros2_control_node
+            # 启动 Controller Manager，读取：
+            # - robot_description：机器人结构和硬件接口配置。
+            # - controllers_file：控制器参数和类型配置。
             Node(
                 package="controller_manager",
                 executable="ros2_control_node",
                 parameters=[robot_description, controllers_file],
                 output="screen",
             ),
+            # 启动控制器
+            # spawner 可以理解为控制器的启动工具，它会请求 Controller Manager 加载并激活指定控制器。
+            # - joint_state_broadcaster：读取关节状态接口，将关节状态发布到 /joint_states。
+            # - diff_drive_controller：接收底盘速度指令，计算左右轮速度，并根据车轮反馈计算里程计。
             Node(
                 package="controller_manager",
                 executable="spawner",
@@ -112,4 +122,3 @@ def generate_launch_description():
             ),
         ]
     )
-    
