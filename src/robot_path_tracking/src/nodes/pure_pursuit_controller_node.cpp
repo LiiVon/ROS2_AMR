@@ -29,13 +29,22 @@ public:
   PurePursuitControllerNode()
       : Node("pure_pursuit_controller_node")
   {
+    // 前视距离，用来选择前方目标点
     lookahead_distance_ = declare_parameter<double>("lookahead_distance", 0.8);
+    // 标线速度
     target_speed_ = declare_parameter<double>("target_speed", 0.35);
+    // 最大角速度
     max_angular_speed_ = declare_parameter<double>("max_angular_speed", 1.2);
+    // 到达最终目标点的距离容差
     goal_tolerance_ = std::max(0.0, declare_parameter<double>("goal_tolerance", 0.10));
+    // 里程计允许的最大接收间隔
     odom_timeout_ms_ = declare_parameter<int>("odom_timeout_ms", 300);
 
-    // 订阅参考路径 + 机器人里程计
+    // 订阅里程计
+    // 里程计提供机器人的实时运动信息，例如：
+    // - 机器人当前的位置。
+    // - 机器人当前的姿态。
+    // - 机器人当前的线速度和角速度。
     odom_subscription_ =
         create_subscription<nav_msgs::msg::Odometry>(topics::kOdom, 10,
                                                      [this](nav_msgs::msg::Odometry::SharedPtr msg)
@@ -65,11 +74,13 @@ public:
 private:
   void Tick()
   {
+    // 检查输入数据是否可用
     if (!odom_ || !path_ || path_->poses.empty())
     {
       return;
     }
-    // odom 断流时不得用旧位姿继续发速度；坐标系不一致时也不得盲跑。
+
+    // 检查里程计是否超时
     if (!have_odom_ || (now() - last_odom_stamp_).nanoseconds() / 1000000 > odom_timeout_ms_)
     {
       PublishStop();
@@ -77,6 +88,8 @@ private:
                            "odometry stale (> %d ms); publishing zero velocity", odom_timeout_ms_);
       return;
     }
+
+    // 检查坐标系
     if (!FramesCompatible())
     {
       PublishStop();
@@ -86,10 +99,13 @@ private:
       return;
     }
 
+    // 找到距离机器人最近的路径点
     const auto &pose = odom_->pose.pose;
     const double yaw = tf2::getYaw(pose.orientation);
     int nearest_index = 0;
     double nearest_distance = std::numeric_limits<double>::max();
+
+    // 遍历整条路径
     for (size_t i = 0; i < path_->poses.size(); ++i)
     {
       const double dx = path_->poses[i].pose.position.x - pose.position.x;
@@ -102,11 +118,14 @@ private:
       }
     }
 
+    // 计算横向误差
     const auto &nearest_pose = path_->poses[nearest_index].pose;
     const double path_yaw = tf2::getYaw(nearest_pose.orientation);
     const double lateral_error =
         robot_path_tracking::SignedLateralError(nearest_pose.position.x, nearest_pose.position.y,
                                                 path_yaw, pose.position.x, pose.position.y);
+
+    // 判断是否到达最终目标点
     const auto &goal = path_->poses.back().pose.position;
     const double distance_to_goal = std::hypot(goal.x - pose.position.x, goal.y - pose.position.y);
     if (robot_path_tracking::IsFinalWaypointReached(nearest_index, path_->poses.size(),
@@ -117,22 +136,27 @@ private:
       return;
     }
 
+    // 选择前视目标点
     const auto target_index =
         SelectTargetIndex(nearest_index, pose.position.x, pose.position.y, yaw);
     const auto &target = path_->poses[target_index].pose.position;
     const double dx = target.x - pose.position.x;
     const double dy = target.y - pose.position.y;
+
+    // 计算机器人到目标点的方向
     const double heading_error = robot_path_tracking::NormalizeAngle(std::atan2(dy, dx) - yaw);
     // 纯追踪曲率半径取“到目标点的实际距离”，而不是配置的预瞄距离：
     // 当目标点受路径末端限制而近于预瞄距离时，用配置值会低估曲率。
     const double target_distance = std::max(std::hypot(dx, dy), 0.05);
     const double curvature = 2.0 * std::sin(heading_error) / target_distance;
 
+    // 计算并发布速度指令
     geometry_msgs::msg::Twist cmd;
     cmd.linear.x = target_speed_;
     cmd.angular.z = std::clamp(target_speed_ * curvature, -max_angular_speed_, max_angular_speed_);
     cmd_publisher_->publish(cmd);
 
+    // 发布跟踪误差
     PublishError(nearest_index, lateral_error, heading_error, MeasuredSpeed());
   }
 
@@ -168,14 +192,18 @@ private:
     {
       const double dx = path_->poses[i].pose.position.x - x;
       const double dy = path_->poses[i].pose.position.y - y;
+
+      // 过滤机器人后方的路径点
       if (robot_path_tracking::ForwardProjection(yaw, dx, dy) <= 0.0)
       {
         continue;
       }
+      // 寻找达到前视距离的点
       if (first_forward_index == path_->poses.size())
       {
         first_forward_index = i;
       }
+      // 处理找不到合适目标点的情况
       if (std::hypot(dx, dy) >= lookahead_distance_)
       {
         return i;

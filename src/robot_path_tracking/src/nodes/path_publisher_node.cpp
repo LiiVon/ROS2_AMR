@@ -73,6 +73,8 @@ private:
   void LoadPath()
   {
     path_.header.frame_id = frame_id_;
+
+    // path_file 为空,使用默认路径点
     if (path_file_.empty())
     {
       AddPose(0.0, 0.0, 0.0);
@@ -82,12 +84,14 @@ private:
       return;
     }
 
+    // path_file 不为空
     std::ifstream file(path_file_);
     if (!file)
     {
       throw std::runtime_error("failed to open path file: " + path_file_);
     }
 
+    // 逐行读取
     std::string line;
     while (std::getline(file, line))
     {
