@@ -27,6 +27,8 @@ namespace
 
   bool g_shutdown_requested = false;
 
+
+  // 原始输入模式 关闭输入缓冲（按键无需回车） 关闭终端回显 设置非阻塞读取
   class TerminalRawMode
   {
   public:
@@ -82,6 +84,7 @@ public:
     angular_step_radps_ = declare_parameter<double>("angular_step_radps", 0.2);
     publish_rate_hz_ = declare_parameter<double>("publish_rate_hz", 20.0);
 
+    // 创建速度指令发布器
     cmd_publisher_ = create_publisher<geometry_msgs::msg::Twist>(topic_, 10);
     const auto period = std::chrono::duration<double>(1.0 / std::max(1.0, publish_rate_hz_));
     timer_ = create_wall_timer(std::chrono::duration_cast<std::chrono::milliseconds>(period),

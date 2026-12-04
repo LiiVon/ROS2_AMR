@@ -599,3 +599,4 @@ Nav2
 source install/setup.bash
 ros2 launch robot_hardware bringup.launch.py
 ```
+### 代码中 Publisher、Subscriber 的定义顺序，不等于节点运行时数据的处理顺序 Publisher 创建出来，并不意味着它必须马上发布数据

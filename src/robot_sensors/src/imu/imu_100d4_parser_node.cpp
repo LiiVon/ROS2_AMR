@@ -67,18 +67,27 @@ public:
   Imu100d4ParserNode()
       : Node("imu_100d4_parser_node")
   {
+    // 读取参数
     input_topic_ = declare_parameter<std::string>("input_topic", topics::kImuRawBytes);
     output_topic_ = declare_parameter<std::string>("output_topic", topics::kImu);
     frame_id_ = declare_parameter<std::string>("frame_id", "imu_link");
     gravity_ = declare_parameter<double>("gravity", 9.80665);
+
+    // 订阅原始 IMU 数据
     subscription_ = create_subscription<std_msgs::msg::UInt8MultiArray>(
         input_topic_, 10,
         [this](std_msgs::msg::UInt8MultiArray::SharedPtr msg)
         {
           Parse(msg->data);
         });
+
+    // 创建 IMU 数据发布器
     imu_publisher_ = create_publisher<sensor_msgs::msg::Imu>(output_topic_, 10);
+
+    // 创建标定状态发布器
     state_publisher_ = create_publisher<std_msgs::msg::String>(topics::kImuCalibrationState, 10);
+
+    // 创建开始 / 停止标定服务
     start_calib_service_ = create_service<std_srvs::srv::Trigger>(
         services::kSensorsImuStartCalibration,
         [this](const std::shared_ptr<std_srvs::srv::Trigger::Request>,
@@ -107,6 +116,7 @@ public:
   }
 
 private:
+  // 数据解析
   void Parse(const std::vector<uint8_t> &bytes)
   {
     if (bytes.empty())
@@ -162,6 +172,7 @@ private:
     }
   }
 
+  // 解析完整数据帧
   void PublishImu(const std::vector<uint8_t> &frame)
   {
     sensor_msgs::msg::Imu imu;

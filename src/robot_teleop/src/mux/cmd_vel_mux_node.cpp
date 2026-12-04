@@ -65,9 +65,11 @@ public:
         create_publisher<std_msgs::msg::Bool>(topics::kSystemEmergencyStop, 10);
     takeover_state_publisher_ = create_publisher<std_msgs::msg::Bool>(topics::kTeleopTakeover, 10);
 
+    // 订阅 Nav2 速度指令、跟踪速度指令、遥控速度指令
     AddInput("nav2", topics::kNav2CmdVel);
     AddInput("tracking", topics::kTrackingCmdVel);
     AddInput("teleop", topics::kTeleopCmdVel);
+    // 订阅人工接管状态
     takeover_subscription_ =
         create_subscription<std_msgs::msg::Bool>(topics::kTeleopManualState, 10,
                                                  [this](std_msgs::msg::Bool::SharedPtr msg)
@@ -76,6 +78,7 @@ public:
                                                    manual_takeover_stamp_ = now();
                                                    manual_takeover_received_ = true;
                                                  });
+    // 订阅导航安全状态
     safety_subscription_ = create_subscription<robot_interfaces_navigation::msg::SafetyState>(
         topics::kNavigationSafetyState, 10,
         [this](robot_interfaces_navigation::msg::SafetyState::SharedPtr msg)
@@ -84,6 +87,7 @@ public:
           dynamic_speed_limit_mps_ = msg->effective_speed_limit_mps;
         });
 
+    // 创建指令来源切换服务
     set_source_service_ = create_service<robot_interfaces_core::srv::SetControlMode>(
         services::kTeleopSetSource,
         [this](const std::shared_ptr<robot_interfaces_core::srv::SetControlMode::Request> request,
@@ -91,6 +95,8 @@ public:
         {
           SetSource(request, response);
         });
+
+    // 创建急停开启/解除服务
     enable_estop_service_ = create_service<std_srvs::srv::SetBool>(
         services::kTeleopEnableEmergencyStop,
         [this](const std::shared_ptr<std_srvs::srv::SetBool::Request> request,
@@ -195,6 +201,10 @@ private:
 
   void Tick()
   {
+    // 正常导航控制：
+    //   选择 Nav2 或 tracking 指令
+    // 人工接管：
+    //     选择 teleop 指令
     const bool takeover_active = ManualTakeoverActive();
     std_msgs::msg::String active_msg;
     active_msg.data = robot_teleop::DescribeCommandState(emergency_stop_, runtime_safety_stop_,

@@ -58,9 +58,16 @@ public:
       command_timeout_ms_ = 200;
     }
 
+    // 发布虚拟 Joy 数据
     joy_publisher_ = create_publisher<sensor_msgs::msg::Joy>(topics::kTeleopJoy, 10);
+
+    // 发布人工接管状态
     takeover_publisher_ = create_publisher<std_msgs::msg::Bool>(topics::kTeleopManualState, 10);
+
+    // 发布遥控速度指令
     teleop_publisher_ = create_publisher<geometry_msgs::msg::Twist>(topics::kTeleopCmdVel, 10);
+
+    // 阅虚拟遥控速度指令
     cmd_subscription_ = create_subscription<geometry_msgs::msg::Twist>(
         topics::kVirtualRcCmdVel, 10,
         [this](geometry_msgs::msg::Twist::SharedPtr msg)
@@ -75,6 +82,8 @@ public:
           last_command_stamp_ = now();
           have_command_ = true;
         });
+
+    // 创建人工接管服务
     set_takeover_service_ = create_service<std_srvs::srv::SetBool>(
         services::kTeleopSetManualTakeover,
         [this](const std::shared_ptr<std_srvs::srv::SetBool::Request> request,

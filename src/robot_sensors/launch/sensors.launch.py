@@ -6,7 +6,9 @@ from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
 from robot_utils_py.names import topics
 
-
+# 它主要做两件事：
+# 1. 启动激光雷达数据处理链路。
+# 2. 启动 IMU 数据处理节点
 def generate_launch_description():
     scan_input = LaunchConfiguration("scan_input")
     imu_input = LaunchConfiguration("imu_input")
@@ -23,6 +25,7 @@ def generate_launch_description():
             DeclareLaunchArgument("scan_clockwise", default_value="false"),
             DeclareLaunchArgument("use_laser_filters", default_value="true"),
             DeclareLaunchArgument("laser_filter_config", default_value=default_laser_filter_config),
+            # 使用自定义过滤节点
             Node(
                 package="robot_sensors",
                 executable="laser_filter_node",
@@ -36,6 +39,8 @@ def generate_launch_description():
                 condition=UnlessCondition(use_laser_filters),
                 output="screen",
             ),
+            # 使用 laser_filters 过滤链
+            # 自定义预处理
             Node(
                 package="robot_sensors",
                 executable="laser_filter_node",
@@ -50,6 +55,7 @@ def generate_launch_description():
                 condition=IfCondition(use_laser_filters),
                 output="screen",
             ),
+            # laser_filters 过滤链
             Node(
                 package="laser_filters",
                 executable="scan_to_scan_filter_chain",

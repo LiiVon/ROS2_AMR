@@ -48,7 +48,10 @@ public:
       takeover_timeout_ms_ = 500;
     }
 
+    // 发布最终速度指令
     cmd_publisher_ = create_publisher<geometry_msgs::msg::Twist>(topics::kCmdVel, 10);
+
+    //  发布急停状态、接管状态
     active_publisher_ = create_publisher<std_msgs::msg::String>(topics::kTeleopActiveSource, 10);
     estop_state_publisher_ =
         create_publisher<std_msgs::msg::Bool>(topics::kSystemEmergencyStop, 10);
@@ -56,6 +59,7 @@ public:
     takeover_lock_publisher_ =
         create_publisher<std_msgs::msg::Bool>(topics::kTeleopTakeoverLock, 10);
 
+    // 订阅仲裁后的速度指令 订阅人工接管状态
     cmd_subscription_ = create_subscription<geometry_msgs::msg::Twist>(
         input_topic_, 10,
         [this](geometry_msgs::msg::Twist::SharedPtr msg)
@@ -64,6 +68,7 @@ public:
           last_stamp_ = now();
           received_ = true;
         });
+    // 订阅人工接管状态
     takeover_subscription_ =
         create_subscription<std_msgs::msg::Bool>(topics::kTeleopManualState, 10,
                                                  [this](std_msgs::msg::Bool::SharedPtr msg)
@@ -72,6 +77,7 @@ public:
                                                    manual_takeover_stamp_ = now();
                                                    manual_takeover_received_ = true;
                                                  });
+    // 订阅导航安全状态
     safety_subscription_ = create_subscription<robot_interfaces_navigation::msg::SafetyState>(
         topics::kNavigationSafetyState, 10,
         [this](robot_interfaces_navigation::msg::SafetyState::SharedPtr msg)
@@ -80,6 +86,7 @@ public:
           dynamic_speed_limit_mps_ = msg->effective_speed_limit_mps;
         });
 
+    // 创建急停和来源标记服务
     set_source_service_ = create_service<robot_interfaces_core::srv::SetControlMode>(
         services::kTeleopSetSource,
         [this](const std::shared_ptr<robot_interfaces_core::srv::SetControlMode::Request> request,
@@ -195,8 +202,10 @@ private:
 
   void Tick()
   {
+    //  发布当前指令来源  发布急停状态  发布人工接管状态
     PublishState();
 
+    // 组装安全检查请求
     robot_teleop::CmdVelSafetyGateRequest gate_request;
     gate_request.input_twist = received_ ? last_twist_ : robot_teleop::MakeZeroTwist();
     gate_request.emergency_stop = emergency_stop_;
@@ -207,6 +216,7 @@ private:
     gate_request.dynamic_angular_limit_radps = dynamic_angular_limit_radps_;
     const auto gate_decision = robot_teleop::EvaluateCmdVelSafetyGate(gate_request);
 
+    // 得到安全决策
     if (gate_decision.stop_reason == robot_teleop::CmdVelStopReason::kInputUnavailable)
     {
       if (!input_unavailable_warned_)
@@ -245,6 +255,7 @@ private:
     {
       input_stale_warned_ = false;
     }
+    // 发布最终 Twist
     cmd_publisher_->publish(gate_decision.output_twist);
   }
 
